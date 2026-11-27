@@ -47,10 +47,18 @@ FILE_HEADER = """\
 # productions      production numbers that create this archetype, e.g. ['1'], ['7a']
 # sheet_lp         LP number of the product sheet row; empty for cells the sheet lacks
 # examples         the sheet's examples, translated and shortened; for cells the sheet left empty,
-#                  proposed ones drawn from the GDDs; reference for flavours, not read by the generator
+#                  or where its text fits another cell better, proposed ones; reference for flavours,
+#                  not read by the generator
 #
 # Gates count the active inputs: AND all, OR at least one, NAND not all, NOR none, XOR exactly one,
 # XNOR none or all. Order and timing between inputs are left to the room-map and content steps.
+#
+# Failure costs never destroy what the player carries: a failable cell costs a reward lying on the path or
+# elsewhere, access lost for good, consumables the player chose to spend, a threat's own supplies the player
+# could have won, or a fail area to escape.
+# A consumable key the player can also spend on something else (a wrong input, another lock) makes a
+# Required/Optional cell failable in practice. When such a cell gets its content, its keys need to have no other
+# use or come from a supply that refills; the examples don't repeat this.
 
 """
 

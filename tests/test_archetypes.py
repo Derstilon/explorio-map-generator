@@ -30,6 +30,10 @@ def test_real_file_covers_every_combination_once_in_the_fixed_order(entries, cat
     assert [archetype.id for archetype in catalogue] == [entry['id'] for entry in entries]
 
 
+def test_real_file_header_matches_the_one_the_importer_writes():
+    assert archetypes.DEFAULT_PATH.read_text(encoding='utf-8').startswith(archetypes.FILE_HEADER + '- id:')
+
+
 def test_real_file_keeps_the_sheet_rows(catalogue):
     lps = sorted(archetype.sheet_lp for archetype in catalogue if archetype.sheet_lp is not None)
     assert lps == list(range(94))

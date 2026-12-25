@@ -12,11 +12,6 @@ const GOLD = { fill: '#ffd54a', border: '#8a6100', halo: '#f2b705' };
 function sizeOf(node) {
   return ROLE[node.role] ? ROLE[node.role].size : SIZE[node.type];
 }
-const COLORS = {
-  access: { fill: '#dbe9f8', border: '#3b6ea8' },
-  lock: { fill: '#f6d0cf', border: '#b23a36' },
-  key: { fill: '#d5ecd1', border: '#3c8a36' },
-};
 // Separate colour-blind-friendly palettes: environment biomes colour node borders, encounter themes the centre dot.
 const ENV_PALETTE = ['#6a3d9a', '#8c510a', '#01665e', '#7f3b08', '#2d004b', '#543005'];
 const ENC_PALETTE = ['#e69f00', '#56b4e9', '#009e73', '#cc79a7', '#0072b2', '#d55e00', '#999933', '#882255'];
@@ -42,7 +37,6 @@ const TOOLTIP_FIELDS = [
   ['complexity', 'Complexity'],
 ];
 
-const $ = (id) => document.getElementById(id);
 const state = { derivation: null, frame: 0, positions: {}, biomeColors: {}, playTimer: null, productions: [] };
 
 const cy = cytoscape({
@@ -301,19 +295,6 @@ function renderTimeline() {
     li.addEventListener('click', () => { stopPlaying(); showFrame(index); });
     return li;
   }));
-}
-
-function legendItem(swatchClass, color, text, fill) {
-  const item = document.createElement('div');
-  item.className = 'legend-item';
-  const swatch = document.createElement('span');
-  swatch.className = `swatch ${swatchClass}`;
-  swatch.style.borderColor = color;
-  if (fill) swatch.style.background = fill;
-  const label = document.createElement('span');
-  label.textContent = text;
-  item.append(swatch, label);
-  return item;
 }
 
 function renderLegend() {

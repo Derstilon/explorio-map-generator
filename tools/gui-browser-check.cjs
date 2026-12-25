@@ -343,6 +343,46 @@ async function download(page, buttonId) {
   check('archetypes: the detail shows the pattern and use cases, and the plan of a created one',
     detail.markers === '2,1,2' && detail.lock === 'LOCK OR / starts closed / temporary / req/opt'
     && (await page.isHidden('#no-graph')) && text.includes('Set every input alike') && text.includes('lighting the beam'), `${detail.markers} ${detail.lock}`);
+  await page.evaluate(() => select('gate-lock'));
+  const shownText = await page.evaluate(() => {
+    const archetype = view.archetypes.find(({ id }) => id === 'gate-lock');
+    const items = (list) => [...document.querySelectorAll(`${list} li`)].map((item) => item.textContent);
+    return {
+      shown: [$('detail-details').textContent, $('detail-mechanics').textContent, items('#detail-cases'),
+        items('#detail-differs ul'), items('#detail-notes ul')],
+      expected: [archetype.details, archetype.mechanics,
+        archetype.gate_cases.map((text, index) => `${GATE_CASES[index][0]}: ${text}`),
+        archetype.differs_from.map(({ name, text }) => `${name}: ${text}`), archetype.notes],
+    };
+  });
+  check('archetypes: the longer description, its gate cases, differences and notes are shown',
+    JSON.stringify(shownText.shown) === JSON.stringify(shownText.expected) && shownText.shown.every((part) => part.length),
+    JSON.stringify(shownText.shown));
+  // the word is in one field only at a time, so another field's wording can't stand in for it
+  const unsearched = await page.evaluate(() => {
+    const archetype = view.archetypes.find(({ id }) => id === 'gate-lock');
+    const word = 'zzsentinel';
+    const fields = { details: word, mechanics: word, gate_cases: [word], differs_from: [{ text: word }], notes: [word] };
+    const before = view.query;
+    view.query = word;
+    const missed = Object.entries(fields)
+      .filter(([name, value]) => !matchesQuery({ ...archetype, [name]: value })).map(([name]) => name);
+    view.query = before;
+    return missed;
+  });
+  check('archetypes: search covers the longer descriptions', !unsearched.length, unsearched.join());
+  await page.fill('#search', ''); // the link's source has to stay listed while its target is filtered out
+  await page.check('#hide-unused');
+  await page.evaluate(() => select('gate-lock'));
+  await page.click('#detail-differs button >> text=Kept-Open Gate');
+  const linked = await page.evaluate(() => ({
+    name: $('detail-name').textContent, tabbable: document.querySelectorAll('#rows tr[data-id][tabindex="0"]').length,
+  }));
+  check('archetypes: a link to a neighbour opens it, and the list stays reachable when its row is filtered out',
+    linked.name === 'Kept-Open Gate' && linked.tabbable === 1, `${linked.name} ${linked.tabbable}`);
+  await page.uncheck('#hide-unused');
+  await page.fill('#search', 'mirror beam');
+  await page.click('#rows tr[data-id="mirror-lock"]');
   const places = {
     'locked-chest': 'A0 left,A1 middle', 'gate-lock': 'A0 left,A1 right', 'tripwire-trap': 'A0 left,A1 middle',
     'sequence-lock': 'A0 left,A1 middle,A2 right', 'death-trap': 'A0 left,A1 right,A2 middle',
@@ -383,7 +423,7 @@ async function download(page, buttonId) {
   await page.waitForSelector('#rows tr[data-id]');
   check('archetypes: the URL restores search and selection',
     (await page.inputValue('#search')) === 'mirror beam' && (await page.textContent('#detail-name')) === 'Mirror Lock');
-  await page.fill('#search', 'no such thing');
+  await page.fill('#search', 'no such zzz');
   check('archetypes: an empty result says so', (await page.isVisible('#empty')) && (await page.isHidden('#detail')));
   await page.click('#reset');
   await page.click('#rows tr[data-id]');

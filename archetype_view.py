@@ -114,6 +114,12 @@ def archetype_list() -> list:
             'play_pattern': archetype.play_pattern,
             'unusable_reason': archetype.unusable_reason,
             'examples': list(archetype.examples),
+            'details': archetype.details,
+            'mechanics': archetype.mechanics,
+            'gate_cases': list(archetype.gate_cases),
+            'differs_from': [{'id': other, 'name': ARCHETYPES.by_id[other].label, 'text': text}
+                             for other, text in archetype.differs_from],
+            'notes': list(archetype.notes),
             'created_by': [{'production': name, 'number': PRODUCTIONS[name].number}
                            for name in (graphs[0]['productions'] if graphs else [])],
             'shape': graphs[0]['areas'] if graphs else None,

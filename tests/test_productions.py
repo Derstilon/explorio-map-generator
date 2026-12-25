@@ -5,7 +5,7 @@ import pytest
 import archetypes
 from lock_and_key_productions import PRODUCTION_LIST, PRODUCTIONS
 from main import base_graph, generate
-from nodes import AccessMode, KeyType, LockState, Reusability
+from nodes import AccessMode, KeyType, LockState, LogicGate, Reusability
 
 CATALOGUE = archetypes.load()
 
@@ -40,9 +40,9 @@ def graph_with_closed_lock():
 EXPECTED = {
     'P1a': ('locked-chest', 1, 1), 'P1b': ('locked-chest', 1, 1), 'P1c': ('locked-chest', 1, 1),
     'P2a': ('gate-lock', 1, 2), 'P2b': ('gate-lock', 1, 2), 'P2c': ('gate-lock', 1, 2),
-    'P3a': ('pick-your-poison', 1, 2), 'P3b': ('pick-your-poison', 1, 2), 'P3c': ('pick-your-poison', 1, 2),
-    'P4': ('ambush-at-the-gate', 1, 1), 'P5': ('tripwire-trap', 1, 2), 'P6': ('tool-assist', 1, 2),
-    'P7a': ('sequence-lock', 2, 2), 'P7b': ('gambit-puzzle', 2, 2), 'P7c': ('death-trap', 2, 3),
+    'P3a': ('pick-your-poison', 1, 3), 'P3b': ('pick-your-poison', 1, 3), 'P3c': ('pick-your-poison', 1, 3),
+    'P4': ('ambush-at-the-gate', 1, 1), 'P5': ('tripwire-trap', 1, 1), 'P6': ('tool-assist', 1, 2),
+    'P7a': ('sequence-lock', 2, 2), 'P7b': ('gambit-puzzle', 2, 2), 'P7c': ('death-trap', 2, 2),
 }
 
 
@@ -124,16 +124,109 @@ def test_tripwire_area_returns_to_the_area_before_it():
 
 
 @pytest.mark.parametrize('name', sorted(EXPECTED))
-def test_a_trap_key_comes_with_another_key_to_choose(name):
+def test_trap_keys_of_each_production(name):
     G = graph_with_closed_lock()
     before = set(G.nodes)
     assert PRODUCTIONS[name].apply(G, Random(1))
     _, keys, _ = new_nodes(G, before)
     primary = [G.nodes[key].get('trap', False) for key in keys if G.nodes[key]['key_type'] == KeyType.PRIMARY]
-    if name in ('P5', 'P7a', 'P7c'):
+    if name in ('P5', 'P7c'):
+        assert primary == [True], 'a NOR lock: no input may be active'
+    elif name == 'P7a':
         assert sorted(primary) == [False, True]
     else:
         assert not any(G.nodes[key].get('trap') for key in keys)
+
+
+@pytest.mark.parametrize('name', ['P5', 'P7c'])
+def test_a_trap_key_needs_another_key_in_its_area(name):
+    G = base_graph()
+    G.remove_node('K0')
+    G.nodes['A0']['keys'] = set()
+    assert PRODUCTIONS[name].apply(G, Random(0)) is False
+
+
+@pytest.mark.parametrize('seed', range(60))
+def test_no_area_holds_only_trap_keys(seed):
+    G = generate(seed, 25, environment_biomes=False, encounter_biomes=False)
+    for area, data in G.nodes(data=True):
+        if data['type'] == 'access':
+            traps = [bool(G.nodes[key].get('trap')) for key in data['keys'] if G.nodes[key]['key_type'] != KeyType.CLUE]
+            assert not traps or not all(traps), area
+
+
+@pytest.mark.parametrize('name, traps', [('P5', 3), ('P7c', 2)])
+def test_complexity_increase_duplicates_the_trap_key_of_a_nor_lock(name, traps):
+    G = base_graph()
+    assert PRODUCTIONS[name].apply(G, Random(0))
+    while PRODUCTIONS['P8'].apply(G, Random(0)):
+        pass
+    keys = [G.nodes[key] for key in G.nodes['L1']['keys'] if G.nodes[key]['key_type'] == KeyType.PRIMARY]
+    assert len(keys) == traps
+    assert len({(key['reusability'], key['access_mode'], key['trap']) for key in keys}) == 1
+
+
+@pytest.mark.parametrize('access, real', [(AccessMode.REQUIRED, 2), (AccessMode.OPTIONAL, 1), (AccessMode.FAILABLE, 1)])
+def test_a_decision_offers_two_real_keys_in_required_content(access, real):
+    G = base_graph()
+    G.nodes['A0']['access_mode'] = access
+    before = set(G.nodes)
+    assert PRODUCTIONS['P3a'].apply(G, Random(0))
+    _, keys, _ = new_nodes(G, before)
+    assert sum(G.nodes[key]['key_type'] == KeyType.PRIMARY for key in keys) == real
+
+
+def test_a_passage_into_a_fail_area_is_rare():
+    applied = 0
+    for seed in range(400):
+        G = base_graph()
+        assert PRODUCTIONS['P7a'].apply(G, Random(0))
+        applied += PRODUCTIONS['P9'].apply(G, Random(seed))
+    assert 20 <= applied <= 60, 'about one in ten'
+
+
+def ways_out(G, area):
+    return [(target, mode) for _, target, mode in G.out_edges(area, data='mode') if mode in ('returns', 'secret')]
+
+
+@pytest.mark.parametrize('name', ['P1b', 'P2b', 'P3b'])
+def test_a_death_trap_lock_stays_with_its_trap_key(name):
+    G = base_graph()
+    assert PRODUCTIONS['P7c'].apply(G, Random(0))
+    assert PRODUCTIONS[name].apply(G, Random(0)) is False
+    assert PRODUCTIONS['P7a'].apply(G, Random(0))
+    assert PRODUCTIONS[name].apply(G, Random(0)), 'a sequence lock opens its fail area for good, so it may move'
+
+
+@pytest.mark.parametrize('name', ['P2d', 'P3d', 'P4d'])
+def test_the_only_way_out_of_a_fail_area_never_moves_behind_a_lock(name):
+    G = base_graph()
+    assert PRODUCTIONS['P7c'].apply(G, Random(0))
+    assert PRODUCTIONS['P9b'].apply(G, Random(0), allow_rare=True)
+    assert PRODUCTIONS[name].apply(G, Random(0)) is False
+
+
+@pytest.mark.parametrize('seed', range(60))
+def test_a_death_trap_keeps_its_trap_keys_lock_and_way_out_in_one_area(seed, monkeypatch):
+    monkeypatch.setattr('lock_and_key_productions.rules.RARE_CHANCE', 0.8)
+    G = generate(seed, 30, environment_biomes=False, encounter_biomes=False)
+    for fail in [node for node, data in G.nodes(data=True) if data.get('outcome') == 'fail']:
+        [lock] = access_parent(G, fail)
+        if G.nodes[lock]['logic_gate'] != LogicGate.NOR:  # only a death trap forces the player in
+            continue
+        traps = {access_parent(G, key)[0] for key in G.nodes[lock]['keys'] if G.nodes[key].get('trap')}
+        [(target, _)] = ways_out(G, fail)
+        assert traps == {target} == set(access_parent(G, lock))
+
+
+def test_a_passage_replaces_the_way_back_from_a_fail_area():
+    G = base_graph()
+    assert PRODUCTIONS['P7c'].apply(G, Random(0))
+    [fail] = [node for node, data in G.nodes(data=True) if data.get('outcome') == 'fail']
+    assert PRODUCTIONS['P9b'].apply(G, Random(0), allow_rare=False) is False
+    assert PRODUCTIONS['P9b'].apply(G, Random(0), allow_rare=True)
+    assert G.edges[fail, 'A0']['mode'] == 'secret' and G.edges['A0', fail]['mode'] == 'secret'
+    assert PRODUCTIONS['P9b'].apply(G, Random(0), allow_rare=True) is False
 
 
 def test_a_trap_key_is_never_moved_away_from_its_lock():
@@ -190,7 +283,7 @@ def test_death_trap_has_a_way_back_from_its_fail_area():
     assert PRODUCTIONS['P7c'].apply(G, Random(0))
     returns = [(G.nodes[u].get('outcome'), v) for u, v, mode in G.edges(data='mode') if mode == 'returns']
     assert returns == [('fail', 'A0')]
-    assert PRODUCTIONS['P9'].apply(G, Random(0)) is False, 'the way back already lets the player out'
+    assert PRODUCTIONS['P9'].apply(G, Random(0), allow_rare=True) is False, 'the way back already lets the player out'
 
 
 @pytest.mark.parametrize('name', ['P4', 'P5', 'P6', 'P7a', 'P7b', 'P7c'])
@@ -222,7 +315,7 @@ def test_complexity_increase_skips_or_failable_and_the_entrance():
     assert PRODUCTIONS['P8'].apply(G, Random(0)) is False  # L0 is the entrance
     assert PRODUCTIONS['P2a'].apply(G, Random(0))  # OR
     assert PRODUCTIONS['P8'].apply(G, Random(0)) is False
-    assert PRODUCTIONS['P5'].apply(G, Random(0))  # failable
+    assert PRODUCTIONS['P7a'].apply(G, Random(0))  # failable, with an ordinary key
     assert PRODUCTIONS['P8'].apply(G, Random(0)) is False
 
 
@@ -287,7 +380,7 @@ def test_only_objective_productions_have_the_objective_role():
 
 def test_goal_leaves_the_first_area_when_an_objective_step_runs():
     from main import generate
-    G = generate(42, 2)
+    G = generate(42, 2, weights={'P7a': 1})
     assert any(data['created_by'] == 'P7a' for _, data in G.nodes(data=True))
     assert access_parent(G, 'K0') != ['A0']
 

@@ -79,13 +79,15 @@ def test_an_archetype_lists_every_different_graph_core_first(drawn):
         'gate-lock': [(['P2a', 'P2c'], None, [], 'one-area')],
         'pick-your-poison': [(['P3a', 'P3c'], None, ['clue'], 'one-area'), (['P3a', 'P3c'], None, [], 'one-area')],
         'ambush-at-the-gate': [(['P4'], None, [], 'one-area'), (['P4'], 'P8', [], 'one-area')],
-        'tripwire-trap': [(['P5'], None, ['returns'], 'one-area'), (['P5'], None, [], 'one-area-returns')],
+        'tripwire-trap': [(['P5'], None, ['returns'], 'one-area'), (['P5'], None, [], 'one-area-returns'),
+                          (['P5'], 'P8', [], 'one-area-returns')],
         'tool-assist': [(['P6'], None, [], 'one-area'), (['P6'], 'P9', [], 'one-area-secret')],
         'sequence-lock': [(['P7a'], None, ['secret'], 'two-areas'), (['P7a'], None, [], 'two-areas-secret'),
                           (['P7a'], 'P9', [], 'two-areas-secret')],
         'gambit-puzzle': [(['P7b'], None, [], 'two-areas'), (['P7b'], 'P9', [], 'two-areas-secret')],
         'death-trap': [(['P7c'], None, ['clue', 'returns'], 'two-areas'),
-                       (['P7c'], None, [], 'two-areas-returns')],
+                       (['P7c'], None, [], 'two-areas-returns'),
+                       (['P7c'], 'P8', [], 'two-areas-returns'), (['P7c'], 'P9b', [], 'two-areas-secret')],
     }
 
 

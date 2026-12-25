@@ -40,14 +40,15 @@ def core_graph(G: nx.DiGraph) -> tuple:
 
 
 def build(names: list) -> nx.DiGraph | None:
-    """The seed graph with the productions applied in turn; None when one doesn't match."""
+    """The seed graph with the productions applied in turn; rare matches included. None when one doesn't
+    match."""
     G = base_graph()
-    return G if all(PRODUCTIONS[name].apply(G, Random(0)) for name in names) else None
+    return G if all(PRODUCTIONS[name].apply(G, Random(0), allow_rare=True) for name in names) else None
 
 
 def production_graphs() -> dict:
     """{archetype id: its graphs}: each production's core graph, its full result when that has additions, and then
-    what a meta production (P8, P9) makes of the result.
+    what a meta production (P8, P9, P9b) makes of the result.
 
     A graph is {productions, then, left_out, shape, graph}. `productions` holds every variant that builds this same
     graph, `then` the meta production applied after it, or None, and `left_out` the additions a core graph lacks.

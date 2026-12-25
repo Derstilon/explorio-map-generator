@@ -61,7 +61,7 @@ const VALUE_LABELS = {
   'one-area-returns': 'One area, one-way back', 'two-areas-returns': 'Two areas, one-way back',
 };
 // What a meta production does to a graph, for the caption.
-const META_EFFECTS = { P8: 'adds a key', P9: 'adds a secret passage' };
+const META_EFFECTS = { P8: 'adds a key', P9: 'adds a secret passage', P9b: 'replaces the one-way back with a secret passage (rare)' };
 const ADDITIONS = { clue: 'clue', returns: 'one-way back', secret: 'secret passage' };
 const GATE_CASES = [
   ['none active', { NAND: 1, NOR: 1, XNOR: 1 }], ['exactly one', { OR: 1, NAND: 1, XOR: 1 }],
@@ -264,11 +264,13 @@ function renderPlan(archetype) {
   drawCirclePlan($('plan'), graph, { lockLabels: lockLabels(archetype), keyLabels });
   $('plan').setAttribute('aria-label', `Circle plan of ${archetype.name}`);
   $('graph-position').textContent = `Graph ${view.graph + 1} of ${graphs.length}`;
+  const failArea = graph.nodes.find((node) => node.outcome === 'fail');
+  const rare = then === 'P9' && failArea && graph.edges.some((edge) => edge.mode === 'secret' && edge.source === failArea.id);
   const passage = leftOut.find((addition) => addition !== 'clue');
   $('graph-caption').textContent = leftOut.length
     ? `The core of what ${productions.join(' or ')} builds from area A0, without the ${leftOut.map((addition) => ADDITIONS[addition]).join(' and ')}.`
       + (passage ? ` The ${ADDITIONS[passage]} is needed only where the player could otherwise get stuck or lose something required.` : '')
-    : `Built by ${productions.join(' or ')}, starting from area A0${then ? `; then ${then} ${META_EFFECTS[then]}` : ''}.`;
+    : `Built by ${productions.join(' or ')}, starting from area A0${then ? `; then ${then} ${META_EFFECTS[then]}${rare ? ' to the fail area (rare)' : ''}` : ''}.`;
   const keys = graph.nodes.filter((node) => node.type === 'key');
   $('graph-legend').replaceChildren(
     legendItem('key', COLORS.access.border, 'circle: an area', COLORS.access.fill),

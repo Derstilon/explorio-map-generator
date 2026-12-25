@@ -181,6 +181,9 @@ async function download(page, buttonId) {
     JSON.stringify(mixed));
   const mixedSvg = (await download(page, 'export-svg')).content.toString();
   check('SVG export draws returns and secret edges', mixedSvg.includes('url(#arrow-returns)') && mixedSvg.includes('url(#arrow-secret)'));
+  const ringCounts = await page.evaluate(() => [cy.nodes('[?trap]').length, cy.nodes('[key_type="CLUE"]').length]);
+  check('SVG export draws the rings of trap and clue keys', ringCounts.every((count) => count > 0)
+    && ['trap', 'clue'].every((name, index) => mixedSvg.split(`<circle class="${name}"`).length - 1 === ringCounts[index]), ringCounts.join());
 
   // 7. Many steps on a small window: the page must not grow, the sidebar stays visible,
   //    and the step strip scrolls to the current step without scrolling the page.
@@ -224,16 +227,26 @@ async function download(page, buttonId) {
   await waitForFrames(page, 12);
   await page.screenshot({ path: screenshotPath });
 
-  const trapStyles = await page.evaluate(() => [...new Set(cy.nodes('[?trap][envColor]')
-    .map((node) => `${node.style('border-color')} ${node.style('border-width')}`))].join());
-  const clueStyle = await page.evaluate(() => {
-    const node = cy.add({ data: { id: 'probe', type: 'key', key_type: 'CLUE', envColor: '#000', label: '', w: 40, h: 40, fill: COLORS.key.fill, border: COLORS.key.border } });
-    const style = `${node.style('border-color')} ${node.style('border-width')}`;
+  const ringStyles = await page.evaluate(() => [{ trap: true }, { key_type: 'CLUE' }].map((look) => {
+    const node = cy.add({ data: { id: 'probe', type: 'key', envColor: '#000', label: '', w: 40, h: 40, fill: COLORS.key.fill, border: COLORS.key.border, ...look } });
+    const style = ['border-color', 'border-width', 'background-gradient-stop-colors'].map((name) => node.style(name)).join(' ');
     node.remove();
-    return style;
+    return style.replace(/, ?/g, ',');
+  }));
+  const keySizes = await page.evaluate(() => {
+    const looks = { plain: {}, clue: { key_type: 'CLUE' }, trap: { trap: true } };
+    return [{}, { envColor: '#000' }].map((biome) => Object.values(looks).map((look) => {
+      const node = cy.add({ data: { id: 'probe', type: 'key', label: '', w: 40, h: 40, fill: COLORS.key.fill, border: COLORS.key.border, ...biome, ...look } });
+      const size = node.outerWidth();
+      node.remove();
+      return size;
+    }));
   });
-  check('trap keys keep a red outline and clues a wide green one under a biome',
-    trapStyles === 'rgb(209,31,26) 3px' && clueStyle === 'rgb(60,138,54) 9px', `${trapStyles}; ${clueStyle}`);
+  check('clue and trap keys are as large as any key, with and without a biome',
+    keySizes.every((sizes) => new Set(sizes).size === 1), JSON.stringify(keySizes));
+  check('trap keys keep a red outline and clues a wide green one inside the border of a biome',
+    ringStyles[0].startsWith('rgb(0,0,0) 5px') && ringStyles[0].includes('209,31,26')
+      && ringStyles[1].startsWith('rgb(0,0,0) 5px') && ringStyles[1].includes('60,138,54'), ringStyles.join('; '));
 
   // 8. Archetype view: list, filters, sorting, detail graph, URL, and the way back to the same generator graph (not
   // seed 42, the default).
@@ -434,7 +447,7 @@ async function download(page, buttonId) {
   }
   const badPlans = plans.filter(Boolean);
   check('archetypes: every plan draws all nodes, circles touch at the lock, passages and labels stay clear of each other',
-    plans.length === 18 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
+    plans.length === 21 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
   const shown = () => page.evaluate(() => [$('carousel').hidden ? 'no carousel' : $('graph-position').textContent,
     $('graph-caption').textContent, $('detail-shape').textContent].join(' | '));
   await page.evaluate(() => select('gate-lock'));
@@ -449,7 +462,7 @@ async function download(page, buttonId) {
   check('archetypes: the carousel starts at the core graph, turns both ways and wraps around', turns.join('\n') === [
     'Graph 1 of 3 | The core of what P7a builds from area A0, without the secret passage. The secret passage is needed only where'
       + ' the player could otherwise get stuck or lose something required. | Two areas',
-    'Graph 3 of 3 | Built by P7a, starting from area A0; then P9 adds a secret passage. | Two areas, secret passage',
+    'Graph 3 of 3 | Built by P7a, starting from area A0; then P9 adds a secret passage to the fail area (rare). | Two areas, secret passage',
     'Graph 2 of 3 | Built by P7a, starting from area A0. | Two areas, secret passage',
   ].join('\n'), turns.join(' // '));
   await page.evaluate(() => select('death-trap'));
@@ -460,8 +473,8 @@ async function download(page, buttonId) {
     return [[...key.querySelectorAll('tspan')].map((line) => line.textContent).join(' '), fill, stroke, strokeWidth, radii].join('/');
   }).sort());
   check('archetypes: a trap key has a red outline and tag, a clue a hole, both in the size of any key', keyLooks.join() === [
-    'K1 reusable/rgb(60, 138, 54)/rgb(246, 245, 242)/2px/11', 'K2 reusable, trap/rgb(209, 31, 26)/rgb(246, 245, 242)/2px/11+7',
-    'K3 clue/rgb(60, 138, 54)/rgb(246, 245, 242)/2px/11+4',
+    'K1 reusable, trap/rgb(209, 31, 26)/rgb(246, 245, 242)/2px/11+7',
+    'K2 clue/rgb(60, 138, 54)/rgb(246, 245, 242)/2px/11+4',
   ].join(), keyLooks.join());
   await page.evaluate(() => select('tool-assist'));
   await page.click('#graph-next');

@@ -39,6 +39,19 @@ const TOOLTIP_FIELDS = [
 
 const state = { derivation: null, frame: 0, positions: {}, biomeColors: {}, playTimer: null, productions: [] };
 
+const CLUE_HOLE = '#f6f5f2';
+
+/** Style of a key with a biome's border and, inside it, a ring of the given color and width around the fill. */
+function ringInsideBiome(fill, color, ringWidth) {
+  const size = 40;
+  const border = 5;
+  const stop = `${(100 * (size / 2 - border / 2 - ringWidth)) / size}%`; // Cytoscape's gradient radius is the node's width
+  return {
+    width: size, height: size, 'border-color': 'data(envColor)', 'border-width': border, 'background-fill': 'radial-gradient',
+    'background-gradient-stop-colors': `${fill} ${fill} ${color} ${color}`, 'background-gradient-stop-positions': `0% ${stop} ${stop} 100%`,
+  };
+}
+
 const cy = cytoscape({
   container: $('graph'),
   boxSelectionEnabled: false,
@@ -58,10 +71,13 @@ const cy = cytoscape({
     { selector: 'node[type="lock"]', style: { shape: 'diamond' } },
     { selector: 'node[type="key"]', style: { shape: 'ellipse' } },
     { selector: 'node[envColor]', style: { 'border-color': 'data(envColor)', 'border-width': 5 } },
-    // a clue is a ring; its outline is much wider than a trap key's; both replace the biome's border.
-    // The border is centred on the edge, so the smaller nodes come out as large as a regular key.
-    { selector: 'node[key_type="CLUE"]', style: { 'background-color': '#f6f5f2', 'border-color': COLORS.key.border, 'border-width': 9, width: 33, height: 33 } },
+    // A clue is a ring; its outline is much wider than a trap key's. The border is centred on the edge, so the smaller
+    // nodes come out as large as a regular key.
+    { selector: 'node[key_type="CLUE"]', style: { 'background-color': CLUE_HOLE, 'border-color': COLORS.key.border, 'border-width': 9, width: 33, height: 33 } },
     { selector: 'node[?trap]', style: { 'border-color': COLORS.trap, 'border-width': 3, width: 39, height: 39 } },
+    // With a biome its border stays outside, as on any key, and the outline is drawn inside it.
+    { selector: 'node[key_type="CLUE"][envColor]', style: ringInsideBiome(CLUE_HOLE, COLORS.key.border, 8) },
+    { selector: 'node[?trap][envColor]', style: ringInsideBiome(COLORS.key.fill, COLORS.trap, 3) },
     {
       selector: 'node[pieCount > 0]',
       style: {
@@ -572,6 +588,13 @@ function exportSvg() {
       parts.push(`<polygon points="${tx(x)},${ty(y - h / 2)} ${tx(x + w / 2)},${ty(y)} ${tx(x)},${ty(y + h / 2)} ${tx(x - w / 2)},${ty(y)}" ${attrs}/>`);
     } else {
       parts.push(`<ellipse cx="${tx(x)}" cy="${ty(y)}" rx="${w / 2}" ry="${h / 2}" ${attrs}/>`);
+      const clue = node.data('key_type') === 'CLUE';
+      if (clue || node.data('trap')) { // the ring lies inside a biome's border and replaces the plain one
+        const ringWidth = clue ? 8 : 3;
+        const outer = node.data('envColor') ? w / 2 - strokeWidth / 2 : w / 2 + strokeWidth / 2;
+        parts.push(`<circle class="${clue ? 'clue' : 'trap'}" cx="${tx(x)}" cy="${ty(y)}" r="${outer - ringWidth / 2}"`
+          + ` fill="${clue ? CLUE_HOLE : fill}" stroke="${clue ? COLORS.key.border : COLORS.trap}" stroke-width="${ringWidth}"/>`);
+      }
     }
     parts.push(...encounterSlicesSvg(node, tx, ty));
     const lines = node.hasClass('with-badge') ? node.data('labelWithBadge').split('\n') : [node.data('label')];

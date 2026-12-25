@@ -203,7 +203,7 @@
     base_state: CLOSED
   name: Sequence Lock
   status: named
-  play_pattern: Spend every required key on the lock; a wrong use wastes the key and opens the trap side instead
+  play_pattern: Spend every required key on the lock; a wrong use wastes the key and opens the fail side instead
     of the success side.
   unusable_reason: ''
   productions:

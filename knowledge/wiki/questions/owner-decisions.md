@@ -47,6 +47,18 @@ Secret passages, one-way ways back, clue keys and extra keys modify an archetype
 graph. A way back or around is required only where the player could otherwise get
 stuck or lose something required.
 
+### Pick your poison needs a real choice in required content
+
+P3 adds two consumable keys where the lock is required; in optional or failable
+content one is enough.
+
+### A secret passage into a fail area is rare
+
+P9 leads one there in about one case in ten. Where the fail area has a one-way back,
+the passage replaces it (P9b) and, as the only way out, never moves behind another
+lock. Later this should depend on the flavour, see
+[[wiki/concepts/flavour-spread-and-archetype-weights|Flavour spread and archetype weights]].
+
 ### One name for the area a failed lock leads to: fail area
 
 It replaces "trap area" (P7a) and "killzone" (P7c); the outcome is `fail`. Death trap
@@ -55,10 +67,21 @@ the lock. Sequence lock only opens its fail area, so it needs none.
 
 ### Trap keys and clues
 
-- Where using a key can trigger the fail state (P5, P7a, P7c), the lock has at least
-  two keys and one is marked `trap`: red outline and tag.
+- A key that triggers the fail state is marked `trap`: red outline and tag. On a NOR
+  lock (P5, P7c) every key is a trap, so the gate keeps its meaning; Sequence lock
+  (P7a) has an ordinary key and a trap key.
+- P5 and P7c start with one trap key. Complexity increase (P8) duplicates it with the
+  same settings, beside the first.
+- A trap key that forces the player into a fail area (Death trap) stays in one area
+  with its lock and the way back, so the player can retry. No production moves such a
+  lock deeper. A trap key that shuts or opens something for good (Tripwire, Sequence
+  lock) may lie away from its lock.
+- A trap key lies only in an area that also holds an ordinary key, so a lock never
+  leads to nothing but a tripwire.
 - A clue doesn't act on the lock, so it shows no usage. It is drawn as a ring with a
   green outline much wider than a trap key's.
+- Trap and clue keys show their environment biome too: its border goes around the
+  red or green outline.
 - TODO, not used yet: a **fake clue**, drawn with both outlines.
 
 ### The ambush key starts active

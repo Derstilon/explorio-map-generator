@@ -30,6 +30,21 @@ Decisions the project owner gave in conversation. Newest first. Each one
 resolves an item in [[wiki/questions/inconsistencies-sheet-doc-code|Inconsistencies]]
 or [[wiki/questions/scope-and-open-questions|Scope and open questions]].
 
+## 2026-12-25
+
+### The ambush key starts active
+
+The enemies waiting in the ambush hold the lock's input active from the start, so the
+XOR lock (exactly one active) starts open. This is a mark on the key
+(`starts_active`), not a sixth matrix dimension: for most archetypes the key's
+starting state doesn't matter or can't be used.
+
+### A lock with one key keeps its gate's meaning
+
+The gate describes what happens once complexity increase (P8) adds keys: a Locked
+Chest with more keys needs all of them (a key broken into pieces, or a chest with
+several locks).
+
 ## 2026-11-26
 
 ### Productions follow the sheet where it disagrees with the productions doc

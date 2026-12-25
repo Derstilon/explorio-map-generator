@@ -23,6 +23,9 @@ productions.md) of the matched area, lock or key unless the production sets
 one. Edge modes besides `access` and `unlocks`: `returns` (a one-way way back
 from a trap area to the area before it) and `secret` (a secret passage, added
 in both directions).
+
+Keys: `starts_active` marks an input that is active before the player does anything. It is set only where the
+archetype depends on it (Ambush); for any other key the starting state is left open.
 """
 from dataclasses import dataclass
 from random import Random
@@ -124,7 +127,9 @@ def ambush(G, rng, match):
     area = match['area']
     lock = add_lock(G, area, LogicGate.XOR, LockState.OPEN, OpenMode.TEMPORARY, OPTIONAL)
     behind = Access.add_new_access(G, lock, OPTIONAL)
-    Key.add_new_key(G, C, PRIMARY, lock, behind, OPTIONAL)
+    key = Key.add_new_key(G, C, PRIMARY, lock, behind, OPTIONAL)
+    # the waiting enemies hold the input active, which is what keeps the XOR lock open until they strike
+    G.nodes[key]['starts_active'] = True
     move_passage_entrance(G, match, behind)
 
 

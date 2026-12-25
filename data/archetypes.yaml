@@ -1149,8 +1149,8 @@
   - 'a rune painted across a threshold: one step on it drops a stone slab that never lifts again'
   details: An open way that the player can shut on themselves. Nothing has to be done to pass, only something not done,
     and there is no second chance.
-  mechanics: The trigger fires once. It closes the way for good. A player who sets it off and rushes in before the way
-    shuts gets a one-way way back.
+  mechanics: The trigger fires once and closes the way for good. Until it does, it stays armed, so every later crossing has to
+    avoid it again. A player who sets it off and rushes in before the way shuts gets a one-way way back.
   gate_cases:
     none_active: The way stays open.
     one_active: The way closes for good.

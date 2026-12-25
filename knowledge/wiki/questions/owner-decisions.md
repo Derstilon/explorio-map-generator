@@ -32,6 +32,29 @@ or [[wiki/questions/scope-and-open-questions|Scope and open questions]].
 
 ## 2026-12-25
 
+### A failable lock is not the same as a lock in failable content
+
+Replaces the lock part of [[#Failable means content the player can lose access to]].
+On an area or key, FAILABLE still means content the player can lose access to. On a
+lock it means the lock itself can be failed. A chest (P1) in a failable area stays a
+Locked Chest, a gate (P2) a Gate Lock and a decision (P3) Pick your poison. No
+production creates Endless Tool any more. A gambit needs both options visibly tied to
+the system that locks out the other one, as in P7b.
+
+### Passages, clues and extra keys are additions, not part of an archetype
+
+Secret passages, one-way ways back, clue keys and extra keys modify an archetype's
+graph. A way back or around is required only where the player could otherwise get
+stuck or lose something required.
+
+### Trap keys and clues
+
+- Where using a key can trigger the fail state (P5, P7a, P7c), the lock has at least
+  two keys and one is marked `trap`: red outline and tag.
+- A clue doesn't act on the lock, so it shows no usage. It is drawn as a ring with a
+  green outline much wider than a trap key's.
+- TODO, not used yet: a **fake clue**, drawn with both outlines.
+
 ### The ambush key starts active
 
 The enemies waiting in the ambush hold the lock's input active from the start, so the
@@ -87,7 +110,7 @@ no variant d.
 Access mode FAILABLE marks content the player can lose access to, not only a
 lock the player can fail. A new lock therefore inherits FAILABLE from the area,
 lock or key it is built on: a chest (P1) inside a failable area is a Sequence
-Lock, a gate (P2) there is Endless Tool.
+Lock, a gate (P2) there is Endless Tool. *(The lock part was replaced on 2026-12-25.)*
 
 ## 2026-11-24
 

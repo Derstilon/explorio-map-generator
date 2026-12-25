@@ -65,14 +65,16 @@ P3's lock CLOSED, Ambush as XOR with a consumable key, P7a's lock FAILABLE. So t
 table above still shows the doc's attributes for P3, P4, P5 and 7a.
 
 Details the diagrams leave open, as implemented:
-- `X` is the access mode of the matched area (a), lock (b) or key (c), so a lock
-  built in failable content is failable too (FAILABLE = content the player can
-  lose access to, owner decision 2026-11-26).
-- Variant c matches any key, including the goal key, whose lock is the open
+- `X` is the access mode of the matched area (a), lock (b) or key (c). New areas
+  and keys take it; an ordinary lock in failable content is OPTIONAL, as FAILABLE on
+  a lock means the lock itself can be failed (owner decision 2026-12-25).
+- Variant c matches any key but a trap key, including the goal key, whose lock is the open
   entrance; that is how the goal moves deeper.
-- Tripwire draws `keys(2)` but one key; it has one key. Its area returns to the
+- Tripwire, Sequence lock and Death trap have a trap key and another key to choose
+  (owner decision 2026-12-25). Tripwire's area returns to the
   area before it (edge mode `returns`).
-- A lock opened only by a clue (7c Death trap) takes its key usage from the clue.
+- A lock opened only by a clue takes its key usage from the clue; no production
+  builds one now.
 - P8 skips the entrance lock and needs a primary key to copy its usage from.
 - P9 adds the secret passage in both directions and only once per lock.
 - P7a is the only `objective`: it matches the area holding the goal, moves the

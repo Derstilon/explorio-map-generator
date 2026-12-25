@@ -32,7 +32,7 @@ const EDGE_HEADINGS = {
 const TOOLTIP_FIELDS = [
   ['role', 'Role'], ['type', 'Type'], ['created_by', 'Created by'], ['depth', 'Depth'],
   ['logic_gate', 'Logic gate'], ['lock_state', 'Base state'], ['open_mode', 'Open mode'], ['access_mode', 'Access'],
-  ['reusability', 'Key usage'], ['key_type', 'Key type'], ['starts_active', 'Starts active'], ['lock', 'Opens lock'], ['keys', 'Keys'], ['locks', 'Locks'],
+  ['reusability', 'Key usage'], ['key_type', 'Key type'], ['starts_active', 'Starts active'], ['trap', 'Trap'], ['lock', 'Opens lock'], ['keys', 'Keys'], ['locks', 'Locks'],
   ['outcome', 'Outcome'], ['env_biome', 'Environment biome'], ['enc_biome', 'Encounter biomes'], ['archetype', 'Archetype'], ['flavour', 'Flavour'],
   ['complexity', 'Complexity'],
 ];
@@ -58,6 +58,10 @@ const cy = cytoscape({
     { selector: 'node[type="lock"]', style: { shape: 'diamond' } },
     { selector: 'node[type="key"]', style: { shape: 'ellipse' } },
     { selector: 'node[envColor]', style: { 'border-color': 'data(envColor)', 'border-width': 5 } },
+    // a clue is a ring; its outline is much wider than a trap key's; both replace the biome's border.
+    // The border is centred on the edge, so the smaller nodes come out as large as a regular key.
+    { selector: 'node[key_type="CLUE"]', style: { 'background-color': '#f6f5f2', 'border-color': COLORS.key.border, 'border-width': 9, width: 33, height: 33 } },
+    { selector: 'node[?trap]', style: { 'border-color': COLORS.trap, 'border-width': 3, width: 39, height: 39 } },
     {
       selector: 'node[pieCount > 0]',
       style: {
@@ -203,7 +207,9 @@ function badge(node) {
   if (node.type === 'lock') {
     return [node.logic_gate, SHORT[node.lock_state], SHORT[node.open_mode], SHORT[node.access_mode]].join(' · ');
   }
-  if (node.type === 'key') return [SHORT[node.reusability], SHORT[node.key_type]].join(' · ');
+  // a clue doesn't act on its lock, so its usage means nothing
+  if (node.key_type === 'CLUE') return SHORT.CLUE;
+  if (node.type === 'key') return [SHORT[node.reusability], SHORT[node.key_type], ...(node.trap ? ['TRAP'] : [])].join(' · ');
   return node.depth === null || node.depth === undefined ? '' : `depth ${node.depth}`;
 }
 
@@ -302,6 +308,8 @@ function renderLegend() {
     legendItem('access', COLORS.access.border, 'Area (access node)', COLORS.access.fill),
     legendItem('lock', COLORS.lock.border, 'Lock: gate · state · mode · access', COLORS.lock.fill),
     legendItem('key', COLORS.key.border, 'Key: usage · type', COLORS.key.fill),
+    legendItem('key trap', COLORS.trap, 'Trap key: using it triggers the fail state', COLORS.key.fill),
+    legendItem('key clue', COLORS.key.border, 'Clue: a hint, doesn’t act on the lock'),
     legendItem('lock', GOLD.border, 'START: entrance lock, the player begins in the area it opens', GOLD.fill),
     legendItem('key', GOLD.border, 'GOAL: the dungeon key, the zone objective', GOLD.fill),
     legendItem('edge', '#7b8794', 'access: makes reachable'),
@@ -353,7 +361,7 @@ function showTooltip(event) {
   if (element.isNode()) {
     heading.textContent = data.id;
     for (const [field, name] of TOOLTIP_FIELDS) {
-      if (!(field in data)) continue;
+      if (!(field in data) || (field === 'reusability' && data.key_type === 'CLUE')) continue;
       if (field === 'archetype') addArchetypeRows(addRow, data.archetype);
       else addRow(name, data[field]);
     }

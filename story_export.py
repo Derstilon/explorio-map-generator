@@ -15,6 +15,7 @@ it. Edge mode `secret`: a secret passage, present in both directions.
 Areas and keys carry `access_mode` like locks. Areas behind a lock that opens
 several areas carry `outcome`: `trap`, `success`, `choice` or `killzone`.
 Keys that are active before the player does anything carry `starts_active`: true.
+Keys that trigger their lock's fail state when used carry `trap`: true.
 Enum attributes are their names, sets are sorted lists.
 Lock nodes carry `archetype`: the id of their entry in data/archetypes.yaml.
 The zone entrance (role `start`, open mode DUNGEON) lies outside the matrix

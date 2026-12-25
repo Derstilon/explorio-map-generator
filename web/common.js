@@ -8,6 +8,7 @@ const COLORS = {
   access: { fill: '#dbe9f8', border: '#3b6ea8' },
   lock: { fill: '#f6d0cf', border: '#b23a36' },
   key: { fill: '#d5ecd1', border: '#3c8a36' },
+  trap: '#d11f1a', // outline of a trap key
 };
 
 function legendItem(swatchClass, color, text, fill) {

@@ -18,14 +18,19 @@ Roles (proposal for part 4 of the epic): `spread` moves keys and locks deeper,
 `filler` adds an obstacle, `objective` puts the zone's goal behind a main-objective
 lock, `meta` tunes an existing lock.
 
-Access: a production's new lock, areas and keys take the access mode (`X` in
+Access: a production's new areas and keys take the access mode (`X` in
 productions.md) of the matched area, lock or key unless the production sets
-one. Edge modes besides `access` and `unlocks`: `returns` (a one-way way back
+one. FAILABLE means two different things: on an area or key, content the player
+can lose access to; on a lock, that the lock itself can be failed. Only P5, P6
+and P7 build failable locks. An ordinary lock in failable content (a chest in a
+failable area) is OPTIONAL and keeps its archetype. Edge modes besides `access` and `unlocks`: `returns` (a one-way way back
 from a trap area to the area before it) and `secret` (a secret passage, added
 in both directions).
 
 Keys: `starts_active` marks an input that is active before the player does anything. It is set only where the
 archetype depends on it (Ambush); for any other key the starting state is left open.
+`trap` marks an input that triggers the lock's fail state when used. A lock with a trap key has at least one other
+primary key, so there is a wrong choice to make.
 """
 from dataclasses import dataclass
 from random import Random
@@ -62,7 +67,8 @@ def area_with(kind: str, **conditions) -> nx.DiGraph:
 ANY_AREA = area_pattern()
 SAFE_AREA = area_pattern(access_mode=not_failable)
 AREA_CLOSED_LOCK = area_with('lock', lock_state=LockState.CLOSED)
-AREA_KEY = area_with('key')
+# a trap key is not hidden behind a lock of its own: it has to be one of the choices
+AREA_KEY = area_with('key', trap=lambda trap: not trap)
 
 
 def goal_area_pattern() -> nx.DiGraph:
@@ -89,6 +95,23 @@ def move(G, node, from_area, to_area):
     Access.add_access_edge(G, to_area, node)
 
 
+def content_access(G, area, node=None):
+    """Access mode of content built around a node of this area: the node's own, unless the area is failable.
+
+    A failable lock says nothing about its surroundings, so there the area's mode counts.
+    """
+    area_mode = G.nodes[area]['access_mode']
+    if node is None or area_mode == FAILABLE:
+        return area_mode
+    data = G.nodes[node]
+    return area_mode if data['type'] == 'lock' and data['access_mode'] == FAILABLE else data['access_mode']
+
+
+def add_trap_key(G, usage, lock, area, access):
+    """An input that triggers the lock's fail state when used."""
+    G.nodes[Key.add_new_key(G, usage, PRIMARY, lock, area, access)]['trap'] = True
+
+
 def lock_in_front(G, match, gate, state, mode):
     """Shared start of the a/b/c/d variants: a new lock in the matched area, opening to a new area.
 
@@ -97,8 +120,8 @@ def lock_in_front(G, match, gate, state, mode):
     """
     area = match['area']
     moved = match.get('lock') or match.get('key')
-    access = G.nodes[moved or area]['access_mode']
-    lock = add_lock(G, area, gate, state, mode, access)
+    access = content_access(G, area, moved)
+    lock = add_lock(G, area, gate, state, mode, OPTIONAL if access == FAILABLE else access)
     behind = Access.add_new_access(G, lock, access)
     if moved:
         move(G, moved, area, behind)
@@ -138,6 +161,7 @@ def tripwire(G, rng, match):
     lock = add_lock(G, area, LogicGate.NOR, LockState.OPEN, OpenMode.PERMANENT, FAILABLE)
     behind = Access.add_new_access(G, lock, FAILABLE)
     Key.add_new_key(G, C, PRIMARY, lock, area, OPTIONAL)
+    add_trap_key(G, C, lock, area, OPTIONAL)
     G.add_edge(behind, area, mode='returns')
 
 
@@ -211,6 +235,7 @@ def sequence_lock(G, rng, match):
     access = G.nodes[area]['access_mode']
     lock = add_lock(G, area, LogicGate.AND, LockState.CLOSED, OpenMode.PERMANENT, FAILABLE)
     Key.add_new_key(G, C, PRIMARY, lock, area, FAILABLE)
+    add_trap_key(G, C, lock, area, FAILABLE)
     _, success = two_outcomes(G, area, lock, ('trap', FAILABLE), ('success', access))
     move(G, match['goal'], area, success)
     add_secret_passage(G, area, success)
@@ -228,6 +253,8 @@ def gambit(G, rng, match):
 def death_trap(G, rng, match):
     area = match['area']
     lock = add_lock(G, area, LogicGate.NOR, LockState.CLOSED, OpenMode.TEMPORARY, FAILABLE)
+    Key.add_new_key(G, R, PRIMARY, lock, area, OPTIONAL)
+    add_trap_key(G, R, lock, area, OPTIONAL)
     Key.add_new_key(G, R, CLUE, lock, area, OPTIONAL)
     success, _ = two_outcomes(G, area, lock, ('success', OPTIONAL), ('killzone', FAILABLE))
     move_passage_entrance(G, match, success)
@@ -242,7 +269,7 @@ def complexity_increase(G, rng, match):
     data = G.nodes[lock]
     key_type = PRIMARY if data['logic_gate'] == LogicGate.AND and data['lock_state'] == LockState.CLOSED else CLUE
     usage = G.nodes[primary_key(G, lock)]['reusability']
-    Key.add_new_key(G, usage, key_type, lock, match['area'], data['access_mode'])
+    Key.add_new_key(G, usage, key_type, lock, match['area'], content_access(G, match['area'], lock))
 
 
 def failure_decrease(G, rng, match):
@@ -329,16 +356,16 @@ PRODUCTION_LIST = [
                SAFE_AREA, ambush),
     Production('P4d', '4', 'filler', 'Ambush: move a secret passage entrance into a new ambush area',
                SAFE_AREA_PASSAGE, ambush, passage_may_enter(lambda G, match: OPTIONAL)),
-    Production('P5', '5', 'filler', 'Tripwire: an open failable NOR lock with an optional trigger; the trapped area '
+    Production('P5', '5', 'filler', 'Tripwire: an open failable NOR lock with a safe input and a trap input; the trapped area '
                'returns to the area before it', SAFE_AREA, tripwire),
     Production('P6', '6', 'filler', 'Tool assist: a failable temporary OR lock with a consumable key and a spare',
                SAFE_AREA, tool_assist),
-    Production('P7a', '7a', 'objective', 'Sequence lock: the goal moves behind a failable lock, into its success '
+    Production('P7a', '7a', 'objective', 'Sequence lock: the goal moves behind a failable lock with a trap key, into its success '
                'area, with a secret passage there; a trap area opens on failure', SAFE_AREA_WITH_GOAL, sequence_lock),
     Production('P7b', '7b', 'filler', 'Gambit: one failable lock in front of two equal areas, one opens for good',
                SAFE_AREA, gambit),
-    Production('P7c', '7c', 'filler', 'Death trap: a failable NOR lock with a clue, in front of a success area and '
-               'a killzone', SAFE_AREA, death_trap),
+    Production('P7c', '7c', 'filler', 'Death trap: a failable NOR lock with a safe input, a trap input and a clue, '
+               'in front of a success area and a killzone', SAFE_AREA, death_trap),
     Production('P7cd', '7c', 'filler', 'Death trap: move a secret passage entrance (not a fallback) into a new '
                'success area', SAFE_AREA_PASSAGE, death_trap, passage_may_enter(lambda G, match: FAILABLE)),
     Production('P8', '8', 'meta', 'Complexity increase: one more key on a non-failable, non-OR lock with fewer than '

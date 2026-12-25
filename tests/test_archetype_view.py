@@ -65,28 +65,39 @@ def test_used_archetypes_are_the_ones_generated_graphs_contain(listed):
     assert {archetype['id'] for archetype in listed.values() if archetype['created_by']} == generated
 
 
-def test_archetypes_are_grouped_by_the_shape_of_their_graph(drawn):
-    special = {'sequence-lock': 'two-areas-secret', 'gambit-puzzle': 'two-areas', 'death-trap': 'two-areas',
-               'tripwire-trap': 'one-area-returns'}
-    assert {id: archetype['shape'] for id, archetype in drawn.items()} == {id: special.get(id, 'one-area') for id in drawn}
+def test_archetypes_are_grouped_by_the_areas_of_their_core_graph(drawn):
+    two = {'sequence-lock', 'gambit-puzzle', 'death-trap'}
+    assert {id: archetype['shape'] for id, archetype in drawn.items()} == {
+        id: 'two-areas' if id in two else 'one-area' for id in drawn}
 
 
-def test_an_archetype_lists_every_different_graph(drawn):
-    described = {id: [(entry['productions'], entry['then'], entry['failable'], entry['shape']) for entry in archetype['graphs']]
+def test_an_archetype_lists_every_different_graph_core_first(drawn):
+    described = {id: [(entry['productions'], entry['then'], entry['left_out'], entry['shape']) for entry in archetype['graphs']]
                  for id, archetype in drawn.items()}
-    assert described['sequence-lock'] == [
-        (['P7a'], None, False, 'two-areas-secret'), (['P1a', 'P1c'], None, True, 'one-area'),
-        (['P7a'], 'P9', False, 'two-areas-secret'), (['P1a', 'P1c'], 'P9', True, 'one-area-secret')]
-    assert described['locked-chest'] == [(['P1a', 'P1c'], None, False, 'one-area'), (['P1a', 'P1c'], 'P8', False, 'one-area')]
-    assert {id: len(graphs) for id, graphs in described.items()} == {
-        'locked-chest': 2, 'sequence-lock': 4, 'gate-lock': 1, 'endless-tool': 2, 'pick-your-poison': 1, 'gambit-puzzle': 4,
-        'tool-assist': 2, 'death-trap': 2, 'tripwire-trap': 1, 'ambush-at-the-gate': 2}
+    assert described == {
+        'locked-chest': [(['P1a', 'P1c'], None, [], 'one-area'), (['P1a', 'P1c'], 'P8', [], 'one-area')],
+        'gate-lock': [(['P2a', 'P2c'], None, [], 'one-area')],
+        'pick-your-poison': [(['P3a', 'P3c'], None, ['clue'], 'one-area'), (['P3a', 'P3c'], None, [], 'one-area')],
+        'ambush-at-the-gate': [(['P4'], None, [], 'one-area'), (['P4'], 'P8', [], 'one-area')],
+        'tripwire-trap': [(['P5'], None, ['returns'], 'one-area'), (['P5'], None, [], 'one-area-returns')],
+        'tool-assist': [(['P6'], None, [], 'one-area'), (['P6'], 'P9', [], 'one-area-secret')],
+        'sequence-lock': [(['P7a'], None, ['secret'], 'two-areas'), (['P7a'], None, [], 'two-areas-secret'),
+                          (['P7a'], 'P9', [], 'two-areas-secret')],
+        'gambit-puzzle': [(['P7b'], None, [], 'two-areas'), (['P7b'], 'P9', [], 'two-areas-secret')],
+        'death-trap': [(['P7c'], None, ['clue'], 'two-areas'), (['P7c'], None, [], 'two-areas'),
+                       (['P7c'], 'P9', [], 'two-areas-secret')],
+    }
+
+
+def test_a_core_graph_has_no_additions(drawn):
+    for id, archetype in drawn.items():
+        core = archetype['graphs'][0]['graph']
+        assert {edge['mode'] for edge in core['edges']} == {'access', 'unlocks'}, id
+        assert not any(node.get('key_type') == 'CLUE' for node in core['nodes']), id
 
 
 def test_created_by_names_the_productions_that_add_the_lock(listed):
-    assert listed['sequence-lock']['created_by'] == [
-        {'production': 'P7a', 'number': '7a', 'failable': False}, {'production': 'P1a', 'number': '1', 'failable': True},
-        {'production': 'P1c', 'number': '1', 'failable': True}]
+    assert listed['locked-chest']['created_by'] == [{'production': 'P1a', 'number': '1'}, {'production': 'P1c', 'number': '1'}]
 
 
 def test_a_locked_chest_needs_the_key_complexity_increase_adds(listed):

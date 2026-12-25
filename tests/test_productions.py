@@ -41,8 +41,8 @@ EXPECTED = {
     'P1a': ('locked-chest', 1, 1), 'P1b': ('locked-chest', 1, 1), 'P1c': ('locked-chest', 1, 1),
     'P2a': ('gate-lock', 1, 2), 'P2b': ('gate-lock', 1, 2), 'P2c': ('gate-lock', 1, 2),
     'P3a': ('pick-your-poison', 1, 2), 'P3b': ('pick-your-poison', 1, 2), 'P3c': ('pick-your-poison', 1, 2),
-    'P4': ('ambush-at-the-gate', 1, 1), 'P5': ('tripwire-trap', 1, 1), 'P6': ('tool-assist', 1, 2),
-    'P7a': ('sequence-lock', 2, 1), 'P7b': ('gambit-puzzle', 2, 2), 'P7c': ('death-trap', 2, 1),
+    'P4': ('ambush-at-the-gate', 1, 1), 'P5': ('tripwire-trap', 1, 2), 'P6': ('tool-assist', 1, 2),
+    'P7a': ('sequence-lock', 2, 2), 'P7b': ('gambit-puzzle', 2, 2), 'P7c': ('death-trap', 2, 3),
 }
 
 
@@ -117,9 +117,62 @@ def test_tripwire_area_returns_to_the_area_before_it():
     G = base_graph()
     before = set(G.nodes)
     assert PRODUCTIONS['P5'].apply(G, Random(0))
-    _, [key], [behind] = new_nodes(G, before)
+    _, keys, [behind] = new_nodes(G, before)
     assert G.edges[behind, 'A0']['mode'] == 'returns'
-    assert G.nodes[key]['access_mode'] == AccessMode.OPTIONAL and G.nodes[behind]['access_mode'] == AccessMode.FAILABLE
+    assert {G.nodes[key]['access_mode'] for key in keys} == {AccessMode.OPTIONAL}
+    assert G.nodes[behind]['access_mode'] == AccessMode.FAILABLE
+
+
+@pytest.mark.parametrize('name', sorted(EXPECTED))
+def test_a_trap_key_comes_with_another_key_to_choose(name):
+    G = graph_with_closed_lock()
+    before = set(G.nodes)
+    assert PRODUCTIONS[name].apply(G, Random(1))
+    _, keys, _ = new_nodes(G, before)
+    primary = [G.nodes[key].get('trap', False) for key in keys if G.nodes[key]['key_type'] == KeyType.PRIMARY]
+    if name in ('P5', 'P7a', 'P7c'):
+        assert sorted(primary) == [False, True]
+    else:
+        assert not any(G.nodes[key].get('trap') for key in keys)
+
+
+def test_a_trap_key_is_never_moved_away_from_its_lock():
+    for seed in range(20):
+        G = base_graph()
+        assert PRODUCTIONS['P5'].apply(G, Random(0))
+        [trap] = [key for key, data in G.nodes(data=True) if data.get('trap')]
+        assert PRODUCTIONS['P1c'].apply(G, Random(seed))
+        assert access_parent(G, trap) == ['A0']
+
+
+@pytest.mark.parametrize('name', [name for name in sorted(EXPECTED) if name[:2] in ('P1', 'P2', 'P3')])
+def test_an_ordinary_lock_in_failable_content_keeps_its_archetype(name):
+    G = graph_with_closed_lock()
+    for node in ('A0', 'A1', 'K0', 'K1'):
+        G.nodes[node]['access_mode'] = AccessMode.FAILABLE
+    before = set(G.nodes)
+    assert PRODUCTIONS[name].apply(G, Random(1))
+    [lock], keys, [behind] = new_nodes(G, before)
+    archetypes.tag_locks(CATALOGUE, G)
+    assert G.nodes[lock]['archetype'] == EXPECTED[name][0]
+    assert {G.nodes[node]['access_mode'] for node in (*keys, behind)} == {AccessMode.FAILABLE}, 'the content can still be lost'
+
+
+def test_a_failable_lock_does_not_make_the_area_before_it_failable():
+    G = base_graph()
+    assert PRODUCTIONS['P6'].apply(G, Random(0))
+    before = set(G.nodes)
+    assert PRODUCTIONS['P1b'].apply(G, Random(0))
+    [lock], _, [behind] = new_nodes(G, before)
+    assert access_parent(G, 'L1') == [behind]
+    assert G.nodes[lock]['access_mode'] == G.nodes[behind]['access_mode'] == AccessMode.REQUIRED
+
+
+def test_a_key_added_to_a_chest_in_failable_content_can_be_lost_too():
+    G = base_graph()
+    G.nodes['A0']['access_mode'] = AccessMode.FAILABLE
+    assert PRODUCTIONS['P1a'].apply(G, Random(0)) and PRODUCTIONS['P8'].apply(G, Random(0))
+    assert G.nodes['K2']['access_mode'] == AccessMode.FAILABLE
 
 
 @pytest.mark.parametrize('name, outcomes', [('P7a', ['success', 'trap']), ('P7b', ['choice', 'choice']),

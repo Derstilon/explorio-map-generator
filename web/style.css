@@ -92,6 +92,7 @@ main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0
 .swatch.edge.unlocks { border-top-style: dashed; }
 .swatch.edge.returns { border-top-style: dotted; }
 .swatch.edge.secret { border-top-style: dashed; }
+.swatch.key.clue { border-width: 4px; }
 .swatch.dot { border-radius: 50%; width: 12px; height: 12px; }
 
 #views { display: flex; gap: 4px; margin: 0 0 16px; }
@@ -164,6 +165,11 @@ input[type=search] { width: 100%; padding: 6px 8px; border: 1px solid var(--line
 .plan-area.trap circle, .plan-area.killzone circle { fill: #f6d0cf; stroke: #b23a36; }
 .plan-lock path { fill: #b23a36; stroke: var(--bg); stroke-width: 2; }
 .plan-key circle { fill: #3c8a36; stroke: var(--bg); stroke-width: 2; }
+/* Clues and trap keys are as large as any key: a clue has a hole, a trap key a red outline much thinner than the
+   clue's ring. */
+.plan-key.clue .hole { fill: var(--bg); stroke: none; }
+.plan-key.trap circle { fill: #d11f1a; }
+.plan-key.trap .core { fill: #3c8a36; stroke: none; }
 .plan-passage path { fill: none; stroke: #5f6670; stroke-width: 2.5; stroke-dasharray: 7 4; }
 .plan-passage.secret path { stroke: #6a3d9a; }
 #plan marker path { fill: #5f6670; }

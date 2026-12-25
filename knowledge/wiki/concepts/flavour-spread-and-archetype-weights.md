@@ -71,7 +71,7 @@ but cannot change which locks get created.
   encounter theme (Mechanical, Traps), or a separate layer. If it is the
   encounter theme, this moves the existing spread before the productions.
 - Weights need a choice to act on: today a production's archetype follows from
-  its lock attributes and the access mode it inherits, and nothing picks among
+  its lock attributes, and nothing picks among
   archetypes.
 - Candidate flavours for puzzles, besides the environment biomes: **Mineshaft**
   with minecarts and rail switches (Shifting Fork's mine-cart junction, tracks

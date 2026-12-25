@@ -1,0 +1,389 @@
+'use strict';
+
+// Values in matrix order, with the abstract meaning shown in the detail panel.
+const DIMENSIONS = {
+  gate: {
+    name: 'Gate',
+    values: {
+      AND: 'All inputs have to be active.', OR: 'At least one input has to be active.',
+      NAND: 'At least one input has to stay inactive.', NOR: 'No input may be active.',
+      XOR: 'Exactly one input has to be active.', XNOR: 'All inputs have to agree: none active, or all of them.',
+    },
+  },
+  key_usage: {
+    name: 'Keys',
+    values: {
+      REUSABLE: 'Reusable: an input can be used again after it has acted on the lock.',
+      CONSUMABLE: 'Consumable: an input is spent when it acts on the lock.',
+    },
+  },
+  open_mode: {
+    name: 'Mode',
+    values: {
+      PERMANENT: 'Permanent: once the lock changes, it stays that way.',
+      TEMPORARY: 'Temporary: the change lasts for a while or can be undone.',
+    },
+  },
+  access: {
+    name: 'Access',
+    values: {
+      REQUIRED_OR_OPTIONAL: 'Required or optional: the player can’t fail it; at most a shortcut is lost.',
+      FAILABLE: 'Failable: failing costs a reward, access, spent consumables or a detour through a fail area.',
+    },
+  },
+  base_state: {
+    name: 'Starts',
+    values: {
+      CLOSED: 'Closed: the player works to open the way.', OPEN: 'Open: the way is passable and the player can lose it.',
+    },
+  },
+};
+const STATUSES = { named: 'Confirmed name.', proposed: 'Proposed, waiting for the owner.', unusable: 'Can’t be used.' };
+// How the example graph looks (graph_shape in archetype_view.py): its areas and the connections between them. In the
+// order of the list's groups.
+const SHAPES = {
+  'two-areas-secret': ['Two areas, secret passage', 'The lock leads to one of two areas; a secret passage goes around it.'],
+  'two-areas': ['Two areas', 'The lock leads to one of two areas.'],
+  'one-area-returns': ['One area, one-way back', 'The area behind the lock leads back around it, one way.'],
+  'one-area': ['One area', 'The lock leads to one area, with no other connection.'],
+  none: ['No graph yet', 'No production creates these.'],
+};
+// Every choosable facet: the dimensions, the status and the shape.
+const FACETS = {
+  ...DIMENSIONS, status: { name: 'Status', values: STATUSES },
+  shape: { name: 'Graph shape', values: Object.fromEntries(Object.entries(SHAPES).map(([shape, [, meaning]]) => [shape, meaning])) },
+};
+const COLUMN_FACETS = Object.keys(FACETS).filter((facet) => facet !== 'shape');
+const VALUE_LABELS = {
+  REUSABLE: 'Reusable', CONSUMABLE: 'Consumable', PERMANENT: 'Permanent', TEMPORARY: 'Temporary',
+  REQUIRED_OR_OPTIONAL: 'Req/Opt', FAILABLE: 'Failable', CLOSED: 'Closed', OPEN: 'Open',
+  ...Object.fromEntries(Object.entries(SHAPES).map(([shape, [name]]) => [shape, name])),
+  // no archetype's first graph looks like this, so it is not a group
+  'one-area-secret': 'One area, secret passage',
+};
+// What a meta production does to a graph, for the caption.
+const META_EFFECTS = { P8: 'adds a key', P9: 'adds a secret passage' };
+const GATE_CASES = [
+  ['none active', { NAND: 1, NOR: 1, XNOR: 1 }], ['exactly one', { OR: 1, NAND: 1, XOR: 1 }],
+  ['several, not all', { OR: 1, NAND: 1 }], ['all active', { AND: 1, OR: 1, XNOR: 1 }],
+];
+
+const facetValue = (archetype, facet) => (facet in DIMENSIONS ? archetype.combination[facet] : archetype[facet] || 'none');
+const valueLabel = (value) => VALUE_LABELS[value] || value;
+const isUsed = (archetype) => archetype.created_by.length > 0;
+const productionNumbers = (archetype) => [...new Set(archetype.created_by.map((source) => `P${source.number}`))];
+
+// Sort keys by column; ties keep the matrix order.
+const byText = (get) => (a, b) => get(a).localeCompare(get(b), 'en', { numeric: true });
+const byFacet = (facet) => {
+  const order = Object.keys(FACETS[facet].values);
+  return (a, b) => order.indexOf(facetValue(a, facet)) - order.indexOf(facetValue(b, facet));
+};
+const COLUMNS = {
+  name: { name: 'Name', compare: byText((archetype) => archetype.name) },
+  ...Object.fromEntries(COLUMN_FACETS.map((facet) => [facet, { name: FACETS[facet].name, compare: byFacet(facet) }])),
+  // used archetypes first, by production number
+  production: {
+    name: 'Created by',
+    compare: (a, b) => isUsed(b) - isUsed(a) || byText((archetype) => productionNumbers(archetype).join())(a, b),
+  },
+};
+
+const view = {
+  archetypes: [], visible: [], filters: {}, query: '', hideUnused: false, grouped: true, sort: 'matrix', descending: false,
+  selected: null, graph: 0, // the shown graph of the selected archetype
+};
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+// ---------- URL ----------
+
+function readHash() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  for (const [facet, { values }] of Object.entries(FACETS)) {
+    view.filters[facet] = new Set((params.get(facet) || '').split(',').filter((value) => value in values));
+  }
+  view.query = params.get('q') || '';
+  view.hideUnused = params.get('unused') === '0';
+  view.grouped = params.get('group') !== '0';
+  view.sort = params.get('sort') in COLUMNS ? params.get('sort') : 'matrix';
+  view.descending = view.sort !== 'matrix' && params.get('dir') === 'desc';
+  view.selected = params.get('id');
+  const graphs = view.archetypes.find(({ id }) => id === view.selected)?.graphs || [];
+  view.graph = Math.max(0, graphs.findIndex((_, index) => String(index + 1) === params.get('graph')));
+}
+
+function writeHash() {
+  const params = new URLSearchParams();
+  if (view.query) params.set('q', view.query);
+  for (const [facet, chosen] of Object.entries(view.filters)) if (chosen.size) params.set(facet, [...chosen].join(','));
+  if (view.hideUnused) params.set('unused', '0');
+  if (!view.grouped) params.set('group', '0');
+  if (view.sort !== 'matrix') params.set('sort', view.sort);
+  if (view.descending) params.set('dir', 'desc');
+  if (view.selected) params.set('id', view.selected);
+  if (view.graph) params.set('graph', view.graph + 1);
+  history.replaceState(null, '', `#${params}`);
+}
+
+// ---------- list ----------
+
+function matchesQuery(archetype) {
+  const text = [archetype.name, archetype.id, archetype.play_pattern, archetype.unusable_reason, ...archetype.examples]
+    .join('\n').toLowerCase();
+  return view.query.toLowerCase().split(/\s+/).every((word) => text.includes(word));
+}
+
+// A facet with nothing chosen allows every value; `except` leaves one facet out, for its own counts.
+function passes(archetype, except) {
+  return (!view.hideUnused || isUsed(archetype)) && matchesQuery(archetype)
+    && Object.entries(view.filters).every(([facet, chosen]) => facet === except || !chosen.size
+      || chosen.has(facetValue(archetype, facet)));
+}
+
+function sorted(archetypes) {
+  const result = [...archetypes];
+  const sign = view.descending ? -1 : 1;
+  if (view.sort === 'matrix') return result;
+  return result.sort((a, b) => sign * COLUMNS[view.sort].compare(a, b));
+}
+
+function render() {
+  view.visible = sorted(view.archetypes.filter((archetype) => passes(archetype)));
+  // the sort is stable, so each group keeps the chosen order
+  if (view.grouped) view.visible.sort(byFacet('shape'));
+  if (!view.visible.some((archetype) => archetype.id === view.selected)) {
+    Object.assign(view, { selected: view.visible.length ? view.visible[0].id : null, graph: 0 });
+  }
+  renderControls();
+  renderRows();
+  renderDetail();
+  writeHash();
+}
+
+function renderControls() {
+  if ($('search').value.trim() !== view.query) $('search').value = view.query;
+  $('hide-unused').checked = view.hideUnused;
+  $('group').checked = view.grouped;
+  document.querySelectorAll('#filters button').forEach((button) => {
+    const { facet, value } = button.dataset;
+    button.setAttribute('aria-pressed', view.filters[facet].has(value));
+    button.querySelector('small').textContent = view.archetypes
+      .filter((archetype) => passes(archetype, facet) && facetValue(archetype, facet) === value).length;
+  });
+  document.querySelectorAll('#columns th').forEach((th) => {
+    const active = th.dataset.column === view.sort;
+    th.setAttribute('aria-sort', !active ? 'none' : view.descending ? 'descending' : 'ascending');
+  });
+  const unused = view.visible.filter((archetype) => !isUsed(archetype)).length;
+  $('count').textContent = `${view.visible.length} of ${view.archetypes.length} archetypes`
+    + ` · ${view.visible.length - unused} created by the generator · ${unused} unused`;
+}
+
+function groupHeader(shape) {
+  const [name, meaning] = SHAPES[shape];
+  const row = element('tr', undefined, 'group');
+  const cell = element('th', `${name} `);
+  Object.assign(cell, { colSpan: Object.keys(COLUMNS).length, scope: 'rowgroup' });
+  cell.append(element('small', `${view.visible.filter((archetype) => facetValue(archetype, 'shape') === shape).length} · ${meaning}`));
+  row.append(cell);
+  return row;
+}
+
+function renderRows() {
+  $('rows').replaceChildren(...view.visible.flatMap((archetype, index) => {
+    const row = element('tr', undefined, isUsed(archetype) ? '' : 'unused');
+    row.dataset.id = archetype.id;
+    row.append(element('td', archetype.name));
+    for (const facet of COLUMN_FACETS) row.append(element('td', valueLabel(facetValue(archetype, facet))));
+    row.append(element('td', isUsed(archetype) ? productionNumbers(archetype).join(', ') : 'unused'));
+    row.addEventListener('click', () => select(archetype.id));
+    const shape = facetValue(archetype, 'shape');
+    const startsGroup = view.grouped && (!index || shape !== facetValue(view.visible[index - 1], 'shape'));
+    return startsGroup ? [groupHeader(shape), row] : [row];
+  }));
+  $('empty').hidden = view.visible.length > 0;
+  markSelected();
+}
+
+function markSelected() {
+  document.querySelectorAll('#rows tr[data-id]').forEach((row) => {
+    const selected = row.dataset.id === view.selected;
+    row.setAttribute('aria-selected', selected);
+    row.tabIndex = selected ? 0 : -1;
+  });
+}
+
+function select(id) {
+  Object.assign(view, { selected: id, graph: 0 });
+  markSelected();
+  renderDetail();
+  writeHash();
+}
+
+function moveSelection(event) {
+  const index = view.visible.findIndex((archetype) => archetype.id === view.selected);
+  const last = view.visible.length - 1;
+  const target = { ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: last }[event.key];
+  if (target === undefined || last < 0) return;
+  event.preventDefault();
+  select(view.visible[Math.max(0, Math.min(target, last))].id);
+  document.querySelector('#rows tr[aria-selected="true"]').focus();
+}
+
+// ---------- detail ----------
+
+function lockLabels(archetype) {
+  const { gate, base_state: state, open_mode: mode, access } = archetype.combination;
+  return [`LOCK ${gate}`, `starts ${valueLabel(state).toLowerCase()}`, valueLabel(mode).toLowerCase(), valueLabel(access).toLowerCase()];
+}
+
+function keyLabels(node) {
+  const kind = node.key_type === 'PRIMARY' ? '' : `, ${node.key_type.toLowerCase()}`;
+  return [node.id, `${valueLabel(node.reusability).toLowerCase()}${kind}`, ...(node.starts_active ? ['starts active'] : [])];
+}
+
+function renderPlan(archetype) {
+  const { graphs } = archetype;
+  $('plan-panel').classList.toggle('empty', !graphs.length);
+  $('carousel').hidden = graphs.length < 2;
+  $('detail-shape').textContent = valueLabel(graphs.length ? graphs[view.graph].shape : 'none');
+  if (!graphs.length) {
+    drawEmptyPlan($('plan'));
+    $('plan').setAttribute('aria-label', `No graph yet for ${archetype.name}`);
+    return;
+  }
+  const { productions, then, failable, graph } = graphs[view.graph];
+  drawCirclePlan($('plan'), graph, { lockLabels: lockLabels(archetype), keyLabels });
+  $('plan').setAttribute('aria-label', `Circle plan of ${archetype.name}`);
+  $('graph-position').textContent = `Graph ${view.graph + 1} of ${graphs.length}`;
+  $('graph-caption').textContent = `Built by ${productions.join(' or ')}${failable ? ' in failable content' : ''}, starting from`
+    + ` area A0${then ? `; then ${then} ${META_EFFECTS[then]}` : ''}.`;
+  $('graph-legend').replaceChildren(
+    legendItem('key', COLORS.access.border, 'circle: an area', COLORS.access.fill),
+    legendItem('lock', COLORS.lock.border, 'lock, where two areas touch', COLORS.lock.fill),
+    legendItem('key', COLORS.key.border, 'key (input), in the area it lies in', COLORS.key.fill),
+  );
+}
+
+// Past the last graph comes the first one again.
+function turnGraph(step) {
+  const archetype = view.archetypes.find(({ id }) => id === view.selected);
+  view.graph = (view.graph + step + archetype.graphs.length) % archetype.graphs.length;
+  renderPlan(archetype);
+  writeHash();
+}
+
+function createdByText(archetype) {
+  if (!isUsed(archetype)) return 'unused';
+  const numbers = (failable) => [...new Set(archetype.created_by
+    .filter((source) => source.failable === failable).map((source) => `P${source.number}`))];
+  const [ordinary, failable] = [numbers(false), numbers(true).filter((number) => !numbers(false).includes(number))];
+  return `created by ${[ordinary.join(', '), failable.length ? `${failable.join(', ')} in failable content` : '']
+    .filter(Boolean).join('; ')}`;
+}
+
+function renderDetail() {
+  const archetype = view.archetypes.find(({ id }) => id === view.selected);
+  $('detail').hidden = !archetype;
+  if (!archetype) return;
+  $('detail-name').textContent = archetype.name;
+  $('detail-tags').replaceChildren(
+    element('span', archetype.status, `tag ${archetype.status}`), element('span', createdByText(archetype), 'tag'),
+    Object.assign(element('span', '', 'tag'), { id: 'detail-shape' }),
+  );
+  $('detail-pattern').textContent = archetype.play_pattern || `Not usable: ${archetype.unusable_reason}`;
+  $('detail-combination').replaceChildren(...Object.entries(DIMENSIONS).flatMap(([dimension, { name, values }]) => {
+    const value = archetype.combination[dimension];
+    return [element('dt', dimension === 'gate' ? value : name), element('dd', values[value])];
+  }));
+  $('detail-gate').replaceChildren(...GATE_CASES.map(([name, gates]) => {
+    const holds = archetype.combination.gate in gates;
+    const box = element('div', undefined, holds ? 'holds' : '');
+    box.append(element('strong', holds ? '✓' : '✗'), element('span', name));
+    return box;
+  }));
+  $('detail-examples').replaceChildren(...(archetype.examples.length ? archetype.examples : ['No examples yet.'])
+    .map((example) => element('li', example)));
+  renderPlan(archetype);
+  $('detail').scrollTop = 0;
+}
+
+// ---------- wiring ----------
+
+// Clicking a header again reverses the order, a third click goes back to the matrix order.
+function sortBy(column) {
+  if (view.sort !== column) Object.assign(view, { sort: column, descending: false });
+  else if (!view.descending) view.descending = true;
+  else Object.assign(view, { sort: 'matrix', descending: false });
+  render();
+}
+
+function buildControls() {
+  $('filters').replaceChildren(...Object.entries(FACETS).map(([facet, { name, values }]) => {
+    const group = element('div', undefined, 'facet');
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', name);
+    group.append(element('span', name), ...Object.entries(values).map(([value, meaning]) => {
+      const button = element('button', `${valueLabel(value)} `);
+      Object.assign(button, { type: 'button', title: meaning });
+      Object.assign(button.dataset, { facet, value });
+      button.append(element('small'));
+      button.addEventListener('click', () => {
+        const chosen = view.filters[facet];
+        if (!chosen.delete(value)) chosen.add(value);
+        render();
+      });
+      return button;
+    }));
+    return group;
+  }));
+  $('columns').replaceChildren(...Object.entries(COLUMNS).map(([column, { name }]) => {
+    const th = element('th');
+    th.dataset.column = column;
+    const button = element('button', name);
+    button.type = 'button';
+    button.title = 'Sort; click again to reverse, a third time for the matrix order';
+    button.addEventListener('click', () => sortBy(column));
+    th.append(button);
+    return th;
+  }));
+  $('search').addEventListener('input', (event) => { view.query = event.target.value.trim(); render(); });
+  $('hide-unused').addEventListener('change', (event) => { view.hideUnused = event.target.checked; render(); });
+  $('group').addEventListener('change', (event) => { view.grouped = event.target.checked; render(); });
+  $('reset').addEventListener('click', () => {
+    Object.values(view.filters).forEach((chosen) => chosen.clear());
+    Object.assign(view, { query: '', hideUnused: false });
+    render();
+  });
+  $('rows').addEventListener('keydown', moveSelection);
+  $('graph-previous').addEventListener('click', () => turnGraph(-1));
+  $('graph-next').addEventListener('click', () => turnGraph(1));
+}
+
+async function start() {
+  linkViews('archetypes');
+  try {
+    const response = await fetch('api/archetypes');
+    if (!response.ok) throw new Error(response.statusText);
+    view.archetypes = await response.json();
+  } catch (error) {
+    $('error').textContent = `Loading the archetypes failed: ${error.message}`;
+    $('error').hidden = false;
+    // nothing to list, filter or show
+    document.querySelectorAll('#sidebar section, #browser').forEach((part) => { part.hidden = true; });
+    return;
+  }
+  buildControls();
+  readHash();
+  render();
+  // render() updates the hash with replaceState, which fires no hashchange; this reacts to edits and back/forward
+  window.addEventListener('hashchange', () => { readHash(); render(); });
+}
+
+start();

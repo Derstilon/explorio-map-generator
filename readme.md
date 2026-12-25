@@ -40,6 +40,9 @@ Main methodology used is Lock and Key system implemented with Graph grammars as 
 -   Step through the generation with the timeline (keys: ← → Home End, Space plays), hover any node or edge
     for its attributes, export the final graph as JSON (`explorio.story-graph.v1`, see `story_export.py`)
     or the current step as PNG or SVG
+-   The Archetypes view (link at the top of the sidebar, or `/archetypes.html`) lists all 96 lock/key combinations:
+    search, filter, sort and group them by the shape of their graph, and pick one for its graphs, explanation
+    and use cases. Combinations no production creates are listed as unused, have no graph and can be hidden
 -   Browser check: with the GUI server running, `node tools/gui-browser-check.cjs` (needs Playwright; set
     `PLAYWRIGHT_MODULE` to a playwright package directory if it isn't installed where Node finds it)
 

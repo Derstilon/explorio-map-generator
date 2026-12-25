@@ -12,11 +12,6 @@ const GOLD = { fill: '#ffd54a', border: '#8a6100', halo: '#f2b705' };
 function sizeOf(node) {
   return ROLE[node.role] ? ROLE[node.role].size : SIZE[node.type];
 }
-const COLORS = {
-  access: { fill: '#dbe9f8', border: '#3b6ea8' },
-  lock: { fill: '#f6d0cf', border: '#b23a36' },
-  key: { fill: '#d5ecd1', border: '#3c8a36' },
-};
 // Separate colour-blind-friendly palettes: environment biomes colour node borders, encounter themes the centre dot.
 const ENV_PALETTE = ['#6a3d9a', '#8c510a', '#01665e', '#7f3b08', '#2d004b', '#543005'];
 const ENC_PALETTE = ['#e69f00', '#56b4e9', '#009e73', '#cc79a7', '#0072b2', '#d55e00', '#999933', '#882255'];
@@ -37,12 +32,11 @@ const EDGE_HEADINGS = {
 const TOOLTIP_FIELDS = [
   ['role', 'Role'], ['type', 'Type'], ['created_by', 'Created by'], ['depth', 'Depth'],
   ['logic_gate', 'Logic gate'], ['lock_state', 'Base state'], ['open_mode', 'Open mode'], ['access_mode', 'Access'],
-  ['reusability', 'Key usage'], ['key_type', 'Key type'], ['lock', 'Opens lock'], ['keys', 'Keys'], ['locks', 'Locks'],
+  ['reusability', 'Key usage'], ['key_type', 'Key type'], ['starts_active', 'Starts active'], ['lock', 'Opens lock'], ['keys', 'Keys'], ['locks', 'Locks'],
   ['outcome', 'Outcome'], ['env_biome', 'Environment biome'], ['enc_biome', 'Encounter biomes'], ['archetype', 'Archetype'], ['flavour', 'Flavour'],
   ['complexity', 'Complexity'],
 ];
 
-const $ = (id) => document.getElementById(id);
 const state = { derivation: null, frame: 0, positions: {}, biomeColors: {}, playTimer: null, productions: [] };
 
 const cy = cytoscape({
@@ -303,19 +297,6 @@ function renderTimeline() {
   }));
 }
 
-function legendItem(swatchClass, color, text, fill) {
-  const item = document.createElement('div');
-  item.className = 'legend-item';
-  const swatch = document.createElement('span');
-  swatch.className = `swatch ${swatchClass}`;
-  swatch.style.borderColor = color;
-  if (fill) swatch.style.background = fill;
-  const label = document.createElement('span');
-  label.textContent = text;
-  item.append(swatch, label);
-  return item;
-}
-
 function renderLegend() {
   const items = [
     legendItem('access', COLORS.access.border, 'Area (access node)', COLORS.access.fill),
@@ -342,6 +323,7 @@ function renderLegend() {
 
 function formatValue(value) {
   if (Array.isArray(value)) return value.length ? value.join(', ') : '–';
+  if (value === true) return 'yes';
   return value === null || value === undefined ? '–' : String(value);
 }
 
@@ -646,6 +628,7 @@ function bind() {
 }
 
 async function start() {
+  linkViews('generator');
   bind();
   await loadProductions();
   writeParams(paramsFromHash());

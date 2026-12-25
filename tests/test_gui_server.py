@@ -46,7 +46,8 @@ def test_derive_params_rejects_bad_input(query):
 def test_page_and_vendored_scripts_are_served(base_url):
     status, content_type, body = get(f'{base_url}/')
     assert status == 200 and content_type.startswith('text/html') and b'app.js' in body
-    for path in ('/app.js', '/style.css', '/vendor/cytoscape-3.30.4.min.js', '/vendor/dagre-0.8.5.min.js'):
+    for path in ('/app.js', '/common.js', '/archetypes.html', '/archetypes.js', '/circle-plan.js',
+                 '/style.css', '/vendor/cytoscape-3.30.4.min.js', '/vendor/dagre-0.8.5.min.js'):
         assert get(base_url + path)[0] == 200
 
 
@@ -75,3 +76,9 @@ def test_api_productions_lists_names_and_descriptions(base_url):
     productions = json.loads(get(f'{base_url}/api/productions')[2])
     assert [production['name'] for production in productions] == list(PRODUCTIONS)
     assert all(production['description'] and production['role'] for production in productions)
+
+
+def test_api_archetypes_lists_all_combinations(base_url):
+    archetypes = json.loads(get(f'{base_url}/api/archetypes')[2])
+    assert len(archetypes) == 96
+    assert all(archetype['name'] and archetype['play_pattern'] for archetype in archetypes)

@@ -1,0 +1,173 @@
+'use strict';
+
+// Circle plan of a graph with one lock, as SVG. Every area is a circle, and the lock is the point where the circle
+// of the area in front of it touches the circle of the area behind it. Of two areas behind one lock, the trap is a
+// smaller circle inside the other, touching it at the lock too. Keys lie on the circle of their area. The area's own
+// marker sits across from the lock, or in the middle when the circle holds nothing but the lock.
+
+const PLAN = {
+  front: 110, behind: 90, behindEmpty: 64, outer: 110, inner: 58, // circle radii
+  area: 25, lock: 20, key: 11, // marker sizes
+  lineHeight: 16,
+};
+
+function svgElement(tag, attributes = {}, text) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+const along = (from, angle, distance) => ({ x: from.x + distance * Math.cos(angle), y: from.y + distance * Math.sin(angle) });
+
+// Circles and marker positions, with the lock at the origin.
+function planLayout({ nodes, edges }) {
+  const lock = nodes.find((node) => node.type === 'lock');
+  const reaches = (source) => edges.filter((edge) => edge.mode === 'access' && edge.source === source)
+    .map((edge) => nodes.find((node) => node.id === edge.target));
+  const front = nodes.find((node) => node.type === 'access' && reaches(node.id).includes(lock));
+
+  // Everything else on a circle alternates between its two sides, evenly spread between the lock and the area marker.
+  function circle(area, centre, radius, firstSide, markerInMiddle = false) {
+    const items = reaches(area.id).filter((node) => node !== lock);
+    const toLock = Math.atan2(-centre.y, -centre.x);
+    const keys = items.map((node, index) => {
+      const onSide = Math.ceil((items.length - (index % 2)) / 2);
+      const angle = toLock + (index % 2 ? -firstSide : firstSide) * ((Math.floor(index / 2) + 1) / (onSide + 1)) * Math.PI;
+      return { node, angle, ...along(centre, angle, radius) };
+    });
+    const marker = markerInMiddle && !items.length ? centre : along(centre, toLock + Math.PI, radius);
+    return { area, centre, radius, keys, marker };
+  }
+
+  const behind = reaches(lock.id);
+  const inner = behind.length > 1
+    ? behind.find((area) => ['trap', 'killzone'].includes(area.outcome)) || behind.at(-1) : null;
+  const radius = (area) => {
+    if (behind.length > 1) return area === inner ? PLAN.inner : PLAN.outer;
+    return reaches(area.id).length ? PLAN.behind : PLAN.behindEmpty;
+  };
+  return {
+    lock,
+    front: circle(front, { x: -PLAN.front, y: 0 }, PLAN.front, -1),
+    behind: behind.map((area) => circle(area, { x: radius(area), y: 0 }, radius(area), 1, behind.length === 1 || area === inner)),
+  };
+}
+
+function textLines(lines, x, y, anchor) {
+  const text = svgElement('text', { x, y, 'text-anchor': anchor });
+  lines.forEach((line, index) => text.append(
+    svgElement('tspan', { x, dy: index ? PLAN.lineHeight : 0, class: index ? 'minor' : 'major' }, line)));
+  return text;
+}
+
+function keyMarker({ node, angle, x, y }, labels) {
+  const group = svgElement('g', { class: 'plan-key', 'data-id': node.id });
+  const size = PLAN.key;
+  group.append(svgElement('circle', { cx: x, cy: y, r: size }));
+  // The label goes outside the circle, on the side the key faces.
+  const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
+  const anchor = dx > 0.5 ? 'start' : dx < -0.5 ? 'end' : 'middle';
+  const labelX = x + (anchor === 'middle' ? 0 : dx * (size + 8));
+  const height = (labels.length - 1) * PLAN.lineHeight;
+  const labelY = anchor !== 'middle' ? y + 5 - height / 2 : dy < 0 ? y - size - 8 - height : y + size + 18;
+  group.append(textLines(labels, labelX, labelY, anchor));
+  return group;
+}
+
+function lockMarker(id) {
+  const size = PLAN.lock;
+  const group = svgElement('g', { class: 'plan-lock', 'data-id': id });
+  group.append(svgElement('path', { d: `M0,${-size}L${size},0L0,${size}L${-size},0z` }));
+  return group;
+}
+
+function areaMarker({ area, marker, centre }, hasPassage = false) {
+  const group = svgElement('g', { class: `plan-area ${area.outcome || ''}`, 'data-id': area.id });
+  group.append(svgElement('circle', { cx: marker.x, cy: marker.y, r: PLAN.area }));
+  group.append(svgElement('text', { x: marker.x, y: marker.y + 5, 'text-anchor': 'middle', class: 'major' }, area.id));
+  if (area.outcome) {
+    // under a marker in the middle, or above it when a passage arrives from below; beside one on the circle, on the inside
+    const at = marker === centre ? { x: marker.x, y: marker.y + (hasPassage ? -PLAN.area - 6 : PLAN.area + 14), 'text-anchor': 'middle' }
+      : { x: marker.x - PLAN.area - 7, y: marker.y + 5, 'text-anchor': 'end' };
+    group.append(svgElement('text', { ...at, class: 'minor' }, area.outcome));
+  }
+  return group;
+}
+
+// A way back or a secret passage: a curve under the circles, from marker to marker. It leaves and enters a marker on
+// the circle away from that circle, so the arrowhead points at the marker and stays clear of the line. `depth` is how far
+// down it is pulled; the text goes under the lowest passage and above any other.
+function passage(mode, from, to, depth, lowest) {
+  const attach = ({ marker, centre }) => {
+    const angle = Math.PI / 2 + 0.45 * Math.sign(centre.x - marker.x);
+    return { end: along(marker, angle, PLAN.area + 3), control: along(marker, angle, depth) };
+  };
+  const [start, end] = [attach(from), attach(to)];
+  const group = svgElement('g', { class: `plan-passage ${mode}` });
+  const points = [start.end, start.control, end.control, end.end].map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`);
+  const path = svgElement('path', {
+    d: `M${points[0]} C${points[1]} ${points[2]} ${points[3]}`, 'marker-end': `url(#plan-${mode})`,
+    ...(mode === 'secret' ? { 'marker-start': `url(#plan-${mode})` } : {}),
+  });
+  const middle = path.getPointAtLength(path.getTotalLength() / 2);
+  group.append(path, svgElement('text', { x: middle.x, y: middle.y + (lowest ? 22 : -14), 'text-anchor': 'middle', class: 'minor' },
+    mode === 'secret' ? 'secret passage' : 'one-way back'));
+  return group;
+}
+
+/**
+ * Draw `graph` into the <svg> element. lockLabels and keyLabels(node) give the text lines next to the markers.
+ */
+function drawCirclePlan(svg, graph, { lockLabels, keyLabels }) {
+  const layout = planLayout(graph);
+  const circles = [layout.front, ...layout.behind];
+  const defs = svgElement('defs');
+  for (const mode of ['returns', 'secret']) {
+    const marker = svgElement('marker', {
+      id: `plan-${mode}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 5, markerHeight: 5, orient: 'auto-start-reverse', class: mode,
+    });
+    marker.append(svgElement('path', { d: 'M0,0L10,5L0,10z' }));
+    defs.append(marker);
+  }
+  const content = svgElement('g');
+  for (const { area, centre, radius } of circles) {
+    content.append(svgElement('circle', { class: `plan-circle ${area.outcome || ''}`, cx: centre.x, cy: centre.y, r: radius }));
+  }
+  const byArea = Object.fromEntries(circles.map((circle) => [circle.area.id, circle]));
+  // a secret passage is stored in both directions; draw it once
+  const span = (edge) => Math.abs(byArea[edge.source].marker.x - byArea[edge.target].marker.x);
+  const passages = graph.edges.filter((edge) => edge.mode === 'returns' || (edge.mode === 'secret' && edge.source < edge.target))
+    .sort((a, b) => span(a) - span(b));
+  // the longer one runs below the shorter one
+  passages.forEach((edge, index) => content.append(passage(edge.mode, byArea[edge.source], byArea[edge.target], 240 + 90 * index,
+    index === passages.length - 1)));
+  for (const circle of circles) {
+    const hasPassage = passages.some((edge) => [edge.source, edge.target].includes(circle.area.id));
+    content.append(areaMarker(circle, hasPassage), ...circle.keys.map((key) => keyMarker(key, keyLabels(key.node))));
+  }
+  const lock = lockMarker(layout.lock.id);
+  // inside the front circle, beside the lock
+  lock.append(textLines(lockLabels, -PLAN.lock - 10, 5 - ((lockLabels.length - 1) * PLAN.lineHeight) / 2, 'end'));
+  content.append(lock);
+
+  svg.replaceChildren(defs, content);
+  const box = content.getBBox();
+  const pad = 10;
+  svg.setAttribute('viewBox', `${box.x - pad} ${box.y - pad} ${box.width + 2 * pad} ${box.height + 2 * pad}`);
+}
+
+// Stand-in for an archetype without a graph: only the area in front of the lock, and the lock. One group, so that it
+// fades as a whole and the lines under the markers don't show through.
+function drawEmptyPlan(svg) {
+  const radius = PLAN.front;
+  const centre = { x: -radius, y: 0 };
+  const group = svgElement('g', { class: 'plan-empty' });
+  group.append(
+    svgElement('circle', { class: 'plan-circle', cx: centre.x, cy: centre.y, r: radius }),
+    areaMarker({ area: { id: 'A0' }, centre, marker: { x: -2 * radius, y: 0 } }), lockMarker('L1'),
+  );
+  svg.replaceChildren(group);
+  // centred on the circle, where the notice goes
+  svg.setAttribute('viewBox', `${-2 * radius - 40} ${-radius - 30} ${2 * radius + 80} ${2 * radius + 60}`);
+}

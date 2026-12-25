@@ -2,9 +2,11 @@
 
 Run `python gui.py` and the page opens in the browser. The server only listens
 on 127.0.0.1. Endpoints:
-- GET /                 the page (web/index.html)
+- GET /                 the generator page (web/index.html)
+- GET /archetypes.html  the archetype view
 - GET /<file>           static files from web/
 - GET /api/productions  production names, sheet numbers, roles and descriptions
+- GET /api/archetypes   every archetype with its example graph (see archetype_view.archetype_list)
 - GET /api/derive?seed=42&steps=9&w_P1a=1&w_P2a=0&env=1&enc=1
                         derivation frames and export JSON (see story_export.derive)
 """
@@ -20,6 +22,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from archetype_view import archetype_list
 from main import PRODUCTIONS
 from story_export import derive
 
@@ -68,6 +71,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.OK, [{'name': name, 'number': production.number, 'role': production.role,
                                             'description': production.description}
                                            for name, production in PRODUCTIONS.items()])
+            return
+        if url.path == '/api/archetypes':
+            self.send_json(HTTPStatus.OK, archetype_list())
             return
         if url.path == '/api/derive':
             try:

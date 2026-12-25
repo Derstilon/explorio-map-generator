@@ -65,7 +65,7 @@ def test_used_archetypes_are_the_ones_generated_graphs_contain(listed):
     assert {archetype['id'] for archetype in listed.values() if archetype['created_by']} == generated
 
 
-def test_archetypes_are_grouped_by_the_areas_of_their_core_graph(drawn):
+def test_archetypes_are_grouped_by_the_number_of_areas(drawn):
     two = {'sequence-lock', 'gambit-puzzle', 'death-trap'}
     assert {id: archetype['shape'] for id, archetype in drawn.items()} == {
         id: 'two-areas' if id in two else 'one-area' for id in drawn}
@@ -79,22 +79,23 @@ def test_an_archetype_lists_every_different_graph_core_first(drawn):
         'gate-lock': [(['P2a', 'P2c'], None, [], 'one-area')],
         'pick-your-poison': [(['P3a', 'P3c'], None, ['clue'], 'one-area'), (['P3a', 'P3c'], None, [], 'one-area')],
         'ambush-at-the-gate': [(['P4'], None, [], 'one-area'), (['P4'], 'P8', [], 'one-area')],
-        'tripwire-trap': [(['P5'], None, ['returns'], 'one-area'), (['P5'], None, [], 'one-area-returns'),
+        'tripwire-trap': [(['P5'], None, [], 'one-area-returns'),
                           (['P5'], 'P8', [], 'one-area-returns')],
         'tool-assist': [(['P6'], None, [], 'one-area'), (['P6'], 'P9', [], 'one-area-secret')],
         'sequence-lock': [(['P7a'], None, ['secret'], 'two-areas'), (['P7a'], None, [], 'two-areas-secret'),
                           (['P7a'], 'P9', [], 'two-areas-secret')],
         'gambit-puzzle': [(['P7b'], None, [], 'two-areas'), (['P7b'], 'P9', [], 'two-areas-secret')],
-        'death-trap': [(['P7c'], None, ['clue', 'returns'], 'two-areas'),
+        'death-trap': [(['P7c'], None, ['clue'], 'two-areas-returns'),
                        (['P7c'], None, [], 'two-areas-returns'),
                        (['P7c'], 'P8', [], 'two-areas-returns'), (['P7c'], 'P9b', [], 'two-areas-secret')],
     }
 
 
-def test_a_core_graph_has_no_additions(drawn):
+def test_a_core_graph_has_no_additions_but_keeps_a_way_back(drawn):
     for id, archetype in drawn.items():
         core = archetype['graphs'][0]['graph']
-        assert {edge['mode'] for edge in core['edges']} == {'access', 'unlocks'}, id
+        ways_back = {'returns'} if id in ('tripwire-trap', 'death-trap') else set()
+        assert {edge['mode'] for edge in core['edges']} == {'access', 'unlocks'} | ways_back, id
         assert not any(node.get('key_type') == 'CLUE' for node in core['nodes']), id
 
 

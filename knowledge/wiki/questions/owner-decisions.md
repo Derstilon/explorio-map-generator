@@ -43,9 +43,10 @@ the system that locks out the other one, as in P7b.
 
 ### Passages, clues and extra keys are additions, not part of an archetype
 
-Secret passages, one-way ways back, clue keys and extra keys modify an archetype's
-graph. A way back or around is required only where the player could otherwise get
-stuck or lose something required.
+Secret passages, clue keys and extra keys modify an archetype's graph. A one-way way
+back stays part of Tripwire and Death trap: the player can set off the trigger and
+rush in before the way closes, and nothing in the graph can rule that out. It may be
+dropped only once there is a specific case where it is known to be unnecessary.
 
 ### Pick your poison needs a real choice in required content
 

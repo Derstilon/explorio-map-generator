@@ -39,7 +39,7 @@ const DIMENSIONS = {
   },
 };
 const STATUSES = { named: 'Confirmed name.', proposed: 'Proposed, waiting for the owner.', unusable: 'Can’t be used.' };
-// How the core graph looks (graph_shape in archetype_view.py): its areas behind the lock. In the order of the list's
+// The areas behind the lock (areas_behind in archetype_view.py). In the order of the list's
 // groups.
 const SHAPES = {
   'two-areas': ['Two areas', 'The lock leads to one of two areas.'],
@@ -56,13 +56,13 @@ const VALUE_LABELS = {
   REUSABLE: 'Reusable', CONSUMABLE: 'Consumable', PERMANENT: 'Permanent', TEMPORARY: 'Temporary',
   REQUIRED_OR_OPTIONAL: 'Req/Opt', FAILABLE: 'Failable', CLOSED: 'Closed', OPEN: 'Open',
   ...Object.fromEntries(Object.entries(SHAPES).map(([shape, [name]]) => [shape, name])),
-  // connections are additions, which a core graph lacks, so these are not groups
+  // a single graph's tag also names its connections (graph_shape); the groups don't
   'one-area-secret': 'One area, secret passage', 'two-areas-secret': 'Two areas, secret passage',
   'one-area-returns': 'One area, one-way back', 'two-areas-returns': 'Two areas, one-way back',
 };
 // What a meta production does to a graph, for the caption.
 const META_EFFECTS = { P8: 'adds a key', P9: 'adds a secret passage', P9b: 'replaces the one-way back with a secret passage (rare)' };
-const ADDITIONS = { clue: 'clue', returns: 'one-way back', secret: 'secret passage' };
+const ADDITIONS = { clue: 'clue', secret: 'secret passage' };
 const GATE_CASES = [
   ['none active', { NAND: 1, NOR: 1, XNOR: 1 }], ['exactly one', { OR: 1, NAND: 1, XOR: 1 }],
   ['several, not all', { OR: 1, NAND: 1 }], ['all active', { AND: 1, OR: 1, XNOR: 1 }],
@@ -266,10 +266,9 @@ function renderPlan(archetype) {
   $('graph-position').textContent = `Graph ${view.graph + 1} of ${graphs.length}`;
   const failArea = graph.nodes.find((node) => node.outcome === 'fail');
   const rare = then === 'P9' && failArea && graph.edges.some((edge) => edge.mode === 'secret' && edge.source === failArea.id);
-  const passage = leftOut.find((addition) => addition !== 'clue');
   $('graph-caption').textContent = leftOut.length
     ? `The core of what ${productions.join(' or ')} builds from area A0, without the ${leftOut.map((addition) => ADDITIONS[addition]).join(' and ')}.`
-      + (passage ? ` The ${ADDITIONS[passage]} is needed only where the player could otherwise get stuck or lose something required.` : '')
+      + (leftOut.includes('secret') ? ' The passage is there because the goal lies behind the lock, and failing must not lose it.' : '')
     : `Built by ${productions.join(' or ')}, starting from area A0${then ? `; then ${then} ${META_EFFECTS[then]}${rare ? ' to the fail area (rare)' : ''}` : ''}.`;
   const keys = graph.nodes.filter((node) => node.type === 'key');
   $('graph-legend').replaceChildren(

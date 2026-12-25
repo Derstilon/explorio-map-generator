@@ -1,8 +1,8 @@
 """Archetypes for the GUI's archetype view: each matrix cell with the productions creating it and the graphs they build.
 
 Which productions create an archetype is found by running them on the seed graph, not read from the data file's
-`productions` field. Secret passages, one-way ways back and clues are additions to an archetype, not part of what it
-is, so its core graph leaves them out.
+`productions` field. Secret passages and clues are additions to an archetype, not part of what it is, so its core graph
+leaves them out. A one-way way back stays: without it the player could be locked in.
 """
 from functools import lru_cache
 from random import Random
@@ -27,16 +27,16 @@ def without_seed_nodes(G: nx.DiGraph) -> nx.DiGraph:
 
 
 def core_graph(G: nx.DiGraph) -> tuple:
-    """(the graph without additions, the additions left out: `clue`, `returns`, `secret`)."""
+    """(the graph without additions, the additions left out: `clue`, `secret`)."""
     core = G.copy()
-    passages = [(u, v) for u, v, mode in G.edges(data='mode') if mode in ('returns', 'secret')]
+    passages = [(u, v) for u, v, mode in G.edges(data='mode') if mode == 'secret']
     clues = {node for node, data in G.nodes(data=True) if data.get('key_type') == KeyType.CLUE}
     core.remove_edges_from(passages)
     core.remove_nodes_from(clues)
     for _, data in core.nodes(data=True):
         if 'keys' in data:
             data['keys'] = data['keys'] - clues
-    return core, sorted({G.edges[edge]['mode'] for edge in passages} | ({'clue'} if clues else set()))
+    return core, [name for name, found in (('clue', clues), ('secret', passages)) if found]
 
 
 def build(names: list) -> nx.DiGraph | None:
@@ -50,7 +50,7 @@ def production_graphs() -> dict:
     """{archetype id: its graphs}: each production's core graph, its full result when that has additions, and then
     what a meta production (P8, P9, P9b) makes of the result.
 
-    A graph is {productions, then, left_out, shape, graph}. `productions` holds every variant that builds this same
+    A graph is {productions, then, left_out, areas, shape, graph}. `productions` holds every variant that builds this same
     graph, `then` the meta production applied after it, or None, and `left_out` the additions a core graph lacks.
     """
     found = {}
@@ -62,7 +62,8 @@ def production_graphs() -> dict:
         if same:
             same['productions'].append(name)
         else:
-            graphs.append({'productions': [name], 'then': then, 'left_out': left_out, 'shape': graph_shape(G), 'graph': graph})
+            graphs.append({'productions': [name], 'then': then, 'left_out': left_out, 'areas': areas_behind(G),
+                           'shape': graph_shape(G), 'graph': graph})
 
     metas = [name for name, production in PRODUCTIONS.items() if production.role == 'meta']
     for then in (None, *metas):
@@ -80,14 +81,17 @@ def production_graphs() -> dict:
     return found
 
 
+def areas_behind(G: nx.DiGraph) -> str:
+    lock = next(node for node, data in G.nodes(data=True) if data['type'] == 'lock')
+    return {1: 'one-area', 2: 'two-areas'}[len(Access.access_successors(G, lock))]
+
+
 def graph_shape(G: nx.DiGraph) -> str:
     """How a graph looks: `one-area` or `two-areas` behind the lock, with `-returns` (a one-way way back) or `-secret`
     (a secret passage) added. Keys don't count.
     """
-    lock = next(node for node, data in G.nodes(data=True) if data['type'] == 'lock')
-    areas = {1: 'one-area', 2: 'two-areas'}[len(Access.access_successors(G, lock))]
     connections = {mode for _, _, mode in G.edges(data='mode')} - {'access', 'unlocks'}
-    return '-'.join([areas, *sorted(connections)])
+    return '-'.join([areas_behind(G), *sorted(connections)])
 
 
 @lru_cache(maxsize=1)
@@ -95,8 +99,8 @@ def archetype_list() -> list:
     """Every archetype in matrix order, as JSON-ready dicts.
 
     `created_by` lists {production, number} and `graphs` the graphs these productions build (see
-    production_graphs). Both are empty for combinations no production creates. `shape` groups the archetypes by how
-    their first graph looks (see graph_shape), and is None without a graph.
+    production_graphs). Both are empty for combinations no production creates. `shape` groups the archetypes by the
+    number of areas behind the lock (see areas_behind), and is None without a graph.
     """
     created = production_graphs()
     result = []
@@ -112,7 +116,7 @@ def archetype_list() -> list:
             'examples': list(archetype.examples),
             'created_by': [{'production': name, 'number': PRODUCTIONS[name].number}
                            for name in (graphs[0]['productions'] if graphs else [])],
-            'shape': graphs[0]['shape'] if graphs else None,
+            'shape': graphs[0]['areas'] if graphs else None,
             'graphs': graphs,
         })
     return result

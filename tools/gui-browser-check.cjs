@@ -356,7 +356,7 @@ async function download(page, buttonId) {
   // [passage, arrowhead at the start, arrowhead at the end, area nearest to the end]
   const passages = (id) => page.evaluate((selected) => {
     select(selected);
-    $('graph-next').click(); // the core graph has no passages
+    if (selected === 'sequence-lock') $('graph-next').click(); // its core graph leaves the passage out
     return [...document.querySelectorAll('#plan .plan-passage')].map((passage) => {
       const path = passage.querySelector('path');
       const end = path.getPointAtLength(path.getTotalLength());
@@ -447,7 +447,7 @@ async function download(page, buttonId) {
   }
   const badPlans = plans.filter(Boolean);
   check('archetypes: every plan draws all nodes, circles touch at the lock, passages and labels stay clear of each other',
-    plans.length === 21 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
+    plans.length === 20 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
   const shown = () => page.evaluate(() => [$('carousel').hidden ? 'no carousel' : $('graph-position').textContent,
     $('graph-caption').textContent, $('detail-shape').textContent].join(' | '));
   await page.evaluate(() => select('gate-lock'));
@@ -460,8 +460,8 @@ async function download(page, buttonId) {
   await page.click('#graph-next');
   turns.push(await shown());
   check('archetypes: the carousel starts at the core graph, turns both ways and wraps around', turns.join('\n') === [
-    'Graph 1 of 3 | The core of what P7a builds from area A0, without the secret passage. The secret passage is needed only where'
-      + ' the player could otherwise get stuck or lose something required. | Two areas',
+    'Graph 1 of 3 | The core of what P7a builds from area A0, without the secret passage. The passage is there because'
+      + ' the goal lies behind the lock, and failing must not lose it. | Two areas',
     'Graph 3 of 3 | Built by P7a, starting from area A0; then P9 adds a secret passage to the fail area (rare). | Two areas, secret passage',
     'Graph 2 of 3 | Built by P7a, starting from area A0. | Two areas, secret passage',
   ].join('\n'), turns.join(' // '));

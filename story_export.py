@@ -22,7 +22,6 @@ Keys with `secret`: true are hidden. A lock or a key with `anchored`: true is ne
 (a mimic, an alarm chest) sets off the trigger inside it when opened; the area inside it carries `bait`: true.
 Areas and keys carry `access_mode` like locks. Areas behind a lock that opens
 several areas carry `outcome`: `success`, `fail` or `choice`.
-Keys that are active before the player does anything carry `starts_active`: true.
 Keys that trigger their lock's fail state when used carry `trap`: true.
 Enum attributes are their names, sets are sorted lists.
 Lock nodes carry `archetype`: the id of their entry in data/archetypes.yaml.

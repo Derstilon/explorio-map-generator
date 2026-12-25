@@ -41,9 +41,7 @@ P11 puts a key in a Death trap's fail area that `disarms` the trap: a consolatio
 Required content gets a choice of two (P12a, P12b) only where a wrong pick cannot lose the goal: it can be retried, or
 the fail area leads on. Such a lock and its right key are `anchored`: no production moves them apart.
 
-Keys: `starts_active` marks an input that is active before the player does anything. It is set only where the
-archetype depends on it (Ambush); for any other key the starting state is left open.
-`trap` marks an input that triggers the lock's fail state when used. On a NOR lock every primary key is a trap; other
+Keys: `trap` marks an input that triggers the lock's fail state when used. On a NOR lock every primary key is a trap; other
 locks have an ordinary key too. A trap key never lies in an area without an ordinary key: its area has to hold one for
 another lock when it is added (beside_a_key), and whatever moves a key away leaves a new one there.
 
@@ -200,9 +198,8 @@ def ambush(G, rng, match):
     area = match['area']
     lock = add_lock(G, area, LogicGate.XOR, LockState.OPEN, OpenMode.TEMPORARY, OPTIONAL)
     behind = Access.add_new_access(G, lock, OPTIONAL)
-    key = Key.add_new_key(G, C, PRIMARY, lock, behind, OPTIONAL)
-    # the waiting enemies hold the input active, which is what keeps the XOR lock open until they strike
-    G.nodes[key]['starts_active'] = True
+    # this key reopens the way after the fight; what holds it open on entry and shuts it is not part of the graph
+    Key.add_new_key(G, C, PRIMARY, lock, behind, OPTIONAL)
     move_passage_entrance(G, match, behind)
 
 

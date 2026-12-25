@@ -105,14 +105,6 @@ def test_ambush_key_lies_in_the_ambush_area():
     assert G.nodes[behind]['access_mode'] == AccessMode.OPTIONAL and G.nodes[lock]['lock_state'] == LockState.OPEN
 
 
-def test_only_the_ambush_key_starts_active():
-    for name, production in PRODUCTIONS.items():
-        G = base_graph()
-        if production.apply(G, Random(0)):
-            active = {key for key, data in G.nodes(data=True) if data.get('starts_active')}
-            assert active == ({'K1'} if name == 'P4' else set()), name
-
-
 def test_tripwire_area_returns_to_the_area_before_it():
     G = base_graph()
     before = set(G.nodes)

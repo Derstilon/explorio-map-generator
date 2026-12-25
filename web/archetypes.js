@@ -257,7 +257,7 @@ function keyLabels(node) {
   // a clue doesn't act on the lock, so its usage means nothing
   if (node.key_type === 'CLUE') return [node.id, 'clue'];
   const kind = [valueLabel(node.reusability), ...(node.key_type === 'PRIMARY' ? [] : [node.key_type]), ...(node.trap ? ['trap'] : [])];
-  return [node.id, [...(node.secret ? ['secret'] : []), ...(node.guarded ? ['guarded'] : []), ...kind].join(', ').toLowerCase(), ...(node.starts_active ? ['starts active'] : [])];
+  return [node.id, [...(node.secret ? ['secret'] : []), ...(node.guarded ? ['guarded'] : []), ...kind].join(', ').toLowerCase()];
 }
 
 function renderPlan(archetype) {

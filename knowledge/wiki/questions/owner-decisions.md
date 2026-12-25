@@ -30,6 +30,14 @@ Decisions the project owner gave in conversation. Newest first. Each one
 resolves an item in [[wiki/questions/inconsistencies-sheet-doc-code|Inconsistencies]]
 or [[wiki/questions/scope-and-open-questions|Scope and open questions]].
 
+## 2026-12-26
+
+### The ambush key is the one that opens
+
+The key in the ambush area opens the way again after the fight. What holds the way
+open on entry, and what the ambushers use to shut it, are outside the story graph, so
+no key starts active and `starts_active` is gone.
+
 ## 2026-12-25
 
 ### A required 50/50 comes in two kinds
@@ -115,6 +123,8 @@ the lock. Sequence lock only opens its fail area, so it needs none.
 - TODO, not used yet: a **fake clue**, drawn with both outlines.
 
 ### The ambush key starts active
+
+*(Replaced on 2026-12-26.)*
 
 The enemies waiting in the ambush hold the lock's input active from the start, so the
 XOR lock (exactly one active) starts open. This is a mark on the key

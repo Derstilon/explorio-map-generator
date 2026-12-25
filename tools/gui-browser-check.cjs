@@ -556,8 +556,8 @@ async function download(page, buttonId) {
   check('archetypes: the URL restores the shown graph',
     (await page.textContent('#detail-name')) === 'Tool assist' && (await shown()).startsWith('Graph 2 of 3'), await shown());
   await page.evaluate(() => select('ambush-at-the-gate'));
-  check('archetypes: another archetype starts at its first graph, and the ambush key is marked as active',
-    (await shown()).startsWith('Graph 1 of 2') && (await page.textContent('#plan .plan-key')) === 'K1consumablestarts active',
+  check('archetypes: another archetype starts at its first graph, and shows the ambush key',
+    (await shown()).startsWith('Graph 1 of 2') && (await page.textContent('#plan .plan-key')) === 'K1consumable',
     `${await shown()} ${await page.textContent('#plan .plan-key')}`);
   await page.evaluate(() => select('sequence-lock'));
   await page.screenshot({ path: screenshotPath.replace(/\.png$/, '-archetypes.png') });

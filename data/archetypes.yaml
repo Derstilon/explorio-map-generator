@@ -1508,11 +1508,11 @@
   - raiders kick over the anchor stone of a portal as soon as the player steps out of it
   details: A staged surprise. The way in looks like any open passage; once the player is through, it shuts behind them and
     the fight starts.
-  mechanics: The input holding the way open is active from the start. The enemies waiting behind take it away, and the way
-    back stays shut until the fight is won.
+  mechanics: The way in is open when the player arrives. The enemies waiting behind shut it, and the key in their area opens
+    it again once the fight is won.
   gate_cases:
-    none_active: 'Shut: the ambushers have put the input out.'
-    one_active: Open. This is how the lock starts.
+    none_active: 'Shut: the ambush has closed the way in.'
+    one_active: 'Open: the key from the ambush area opens the way again.'
     some_active: Two inputs at once would close it too.
     all_active: Two inputs at once would close it too.
   differs_from:
@@ -1521,8 +1521,8 @@
     shifting-fork: There the player chooses a route; here there is only the way in.
   notes:
   - 'Lock: a portal, a held door, a lowered bridge.'
-  - 'Keys: something that is used up and that the player did not bring: a candle, an anchor crystal. The ambushers carry
-    the fresh one that reopens the way.'
+  - 'Keys: something that is used up and that the player did not bring: a candle, an anchor crystal, carried by the
+    ambushers. What held the way open on entry is not part of the graph.'
 - id: wager
   combination:
     key_usage: CONSUMABLE

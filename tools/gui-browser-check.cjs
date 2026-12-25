@@ -181,6 +181,9 @@ async function download(page, buttonId) {
     JSON.stringify(mixed));
   const mixedSvg = (await download(page, 'export-svg')).content.toString();
   check('SVG export draws returns and secret edges', mixedSvg.includes('url(#arrow-returns)') && mixedSvg.includes('url(#arrow-secret)'));
+  const ringCounts = await page.evaluate(() => [cy.nodes('[?trap]').length, cy.nodes('[key_type="CLUE"]').length]);
+  check('SVG export draws the rings of trap and clue keys', ringCounts.every((count) => count > 0)
+    && ['trap', 'clue'].every((name, index) => mixedSvg.split(`<circle class="${name}"`).length - 1 === ringCounts[index]), ringCounts.join());
 
   // 7. Many steps on a small window: the page must not grow, the sidebar stays visible,
   //    and the step strip scrolls to the current step without scrolling the page.
@@ -224,6 +227,27 @@ async function download(page, buttonId) {
   await waitForFrames(page, 12);
   await page.screenshot({ path: screenshotPath });
 
+  const ringStyles = await page.evaluate(() => [{ trap: true }, { key_type: 'CLUE' }].map((look) => {
+    const node = cy.add({ data: { id: 'probe', type: 'key', envColor: '#000', label: '', w: 40, h: 40, fill: COLORS.key.fill, border: COLORS.key.border, ...look } });
+    const style = ['border-color', 'border-width', 'background-gradient-stop-colors'].map((name) => node.style(name)).join(' ');
+    node.remove();
+    return style.replace(/, ?/g, ',');
+  }));
+  const keySizes = await page.evaluate(() => {
+    const looks = { plain: {}, clue: { key_type: 'CLUE' }, trap: { trap: true } };
+    return [{}, { envColor: '#000' }].map((biome) => Object.values(looks).map((look) => {
+      const node = cy.add({ data: { id: 'probe', type: 'key', label: '', w: 40, h: 40, fill: COLORS.key.fill, border: COLORS.key.border, ...biome, ...look } });
+      const size = node.outerWidth();
+      node.remove();
+      return size;
+    }));
+  });
+  check('clue and trap keys are as large as any key, with and without a biome',
+    keySizes.every((sizes) => new Set(sizes).size === 1), JSON.stringify(keySizes));
+  check('trap keys keep a red outline and clues a wide green one inside the border of a biome',
+    ringStyles[0].startsWith('rgb(0,0,0) 5px') && ringStyles[0].includes('209,31,26')
+      && ringStyles[1].startsWith('rgb(0,0,0) 5px') && ringStyles[1].includes('60,138,54'), ringStyles.join('; '));
+
   // 8. Archetype view: list, filters, sorting, detail graph, URL, and the way back to the same generator graph (not
   // seed 42, the default).
   await page.fill('#seed', '7');
@@ -245,9 +269,9 @@ async function download(page, buttonId) {
   const shapes = await groups();
   check('archetypes: the list is grouped by graph shape',
     shapes.map(([title, count]) => `${title.split(' · ')[0]}/${count}`).join()
-      === 'Two areas, secret passage 1/1,Two areas 2/2,One area, one-way back 1/1,One area 6/6,No graph yet 86/86', JSON.stringify(shapes.map(([title]) => title)));
+      === 'Two areas 3/3,One area 6/6,No graph yet 87/87', JSON.stringify(shapes.map(([title]) => title)));
   await page.click('#filters button[data-value="two-areas"]');
-  check('archetypes: a shape can be filtered', (await rows()).map((row) => row[0]).sort().join() === 'Death Trap,Gambit puzzle');
+  check('archetypes: a shape can be filtered', (await rows()).map((row) => row[0]).sort().join() === 'Death Trap,Gambit puzzle,Sequence Lock');
   await page.click('#filters button[data-value="two-areas"]');
   await page.check('#hide-unused');
   check('archetypes: unused combinations can be hidden',
@@ -260,7 +284,7 @@ async function download(page, buttonId) {
   const columnOrders = {
     gate: ['AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR'], key_usage: ['Reusable', 'Consumable'], open_mode: ['Permanent', 'Temporary'],
     access: ['Req/Opt', 'Failable'], base_state: ['Closed', 'Open'], status: ['named', 'proposed'],
-    production: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7a, P1', 'P7b, P3', 'P7c', 'unused'],
+    production: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7a', 'P7b', 'P7c', 'unused'],
   };
   const wrongColumns = [];
   for (const [index, [column, order]] of Object.entries(columnOrders).entries()) {
@@ -332,6 +356,7 @@ async function download(page, buttonId) {
   // [passage, arrowhead at the start, arrowhead at the end, area nearest to the end]
   const passages = (id) => page.evaluate((selected) => {
     select(selected);
+    if (selected === 'sequence-lock') $('graph-next').click(); // its core graph leaves the passage out
     return [...document.querySelectorAll('#plan .plan-passage')].map((passage) => {
       const path = passage.querySelector('path');
       const end = path.getPointAtLength(path.getTotalLength());
@@ -344,8 +369,8 @@ async function download(page, buttonId) {
     (await passages('sequence-lock')) === 'secret true true A2' && (await passages('tripwire-trap')) === 'returns false true A0',
     `${await passages('sequence-lock')}; ${await passages('tripwire-trap')}`);
   await page.evaluate(() => select('sequence-lock'));
-  check('archetypes: the detail says which productions create it, and where',
-    (await page.textContent('#detail-tags')).includes('created by P7a; P1 in failable content'), await page.textContent('#detail-tags'));
+  check('archetypes: the detail says which production creates it',
+    (await page.textContent('#detail-tags')).includes('created by P7a'), await page.textContent('#detail-tags'));
   const gateRows = await page.evaluate(() => Object.fromEntries(view.archetypes.map((archetype) => {
     select(archetype.id);
     return [archetype.combination.gate, [...document.querySelectorAll('#detail-gate strong')].map((mark) => mark.textContent).join('')];
@@ -379,7 +404,7 @@ async function download(page, buttonId) {
   await page.reload();
   await page.waitForSelector('#rows tr[data-id]');
   check('archetypes: the URL restores filters, hidden unused ones, grouping and sorting',
-    (await rowNames()) === 'Tool assist,Gate Lock,Endless Tool,Death Trap,Ambush at the Gate' && (await groups()).length === 0
+    (await rowNames()) === 'Tool assist,Gate Lock,Death Trap,Ambush at the Gate' && (await groups()).length === 0
     && (await page.isChecked('#hide-unused')) && !(await page.isChecked('#group')), await rowNames());
   const plans = [];
   for (const [archetype, index] of generated.flatMap((entry) => entry.graphs.map((_, i) => [entry, i]))) {
@@ -412,7 +437,7 @@ async function download(page, buttonId) {
       const inside = texts.every((box) => box.left >= panel.left && box.right <= panel.right && box.top >= panel.top && box.bottom <= panel.bottom);
       const drawn = [...document.querySelectorAll('#plan [data-id]')].map((node) => node.dataset.id).sort().join() === nodes
         && lines.length === passageCount;
-      const named = !/undefined|-/.test($('graph-caption').textContent + $('detail-shape').textContent.replace('one-way', ''));
+      const named = !/undefined|(one|two)-area/.test($('graph-caption').textContent + $('detail-shape').textContent);
       return touching && outside && apart && uncrossed && clear && inside && drawn && named && Boolean(lock) ? ''
         : `${id} ${index + 1}: ${JSON.stringify({ touching, outside, apart, uncrossed, clear, inside, drawn, named })}`;
     }, {
@@ -422,7 +447,7 @@ async function download(page, buttonId) {
   }
   const badPlans = plans.filter(Boolean);
   check('archetypes: every plan draws all nodes, circles touch at the lock, passages and labels stay clear of each other',
-    plans.length === 21 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
+    plans.length === 20 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
   const shown = () => page.evaluate(() => [$('carousel').hidden ? 'no carousel' : $('graph-position').textContent,
     $('graph-caption').textContent, $('detail-shape').textContent].join(' | '));
   await page.evaluate(() => select('gate-lock'));
@@ -434,17 +459,29 @@ async function download(page, buttonId) {
   await page.click('#graph-next');
   await page.click('#graph-next');
   turns.push(await shown());
-  const last = 'Graph 4 of 4 | Built by P1a or P1c in failable content, starting from area A0; then P9 adds a secret passage. | One area, secret passage';
-  check('archetypes: the carousel turns both ways, and wraps around', turns.join('\n') === [
-    'Graph 1 of 4 | Built by P7a, starting from area A0. | Two areas, secret passage', last,
-    'Graph 2 of 4 | Built by P1a or P1c in failable content, starting from area A0. | One area',
+  check('archetypes: the carousel starts at the core graph, turns both ways and wraps around', turns.join('\n') === [
+    'Graph 1 of 3 | The core of what P7a builds from area A0, without the secret passage. The passage is there because'
+      + ' the goal lies behind the lock, and failing must not lose it. | Two areas',
+    'Graph 3 of 3 | Built by P7a, starting from area A0; then P9 adds a secret passage to the fail area (rare). | Two areas, secret passage',
+    'Graph 2 of 3 | Built by P7a, starting from area A0. | Two areas, secret passage',
   ].join('\n'), turns.join(' // '));
-  await page.evaluate(() => select('endless-tool'));
+  await page.evaluate(() => select('death-trap'));
+  await page.click('#graph-next');
+  const keyLooks = await page.$$eval('#plan .plan-key', (keys) => keys.map((key) => {
+    const { fill, stroke, strokeWidth } = getComputedStyle(key.querySelector('circle'));
+    const radii = [...key.querySelectorAll('circle')].map((circle) => circle.r.baseVal.value).join('+');
+    return [[...key.querySelectorAll('tspan')].map((line) => line.textContent).join(' '), fill, stroke, strokeWidth, radii].join('/');
+  }).sort());
+  check('archetypes: a trap key has a red outline and tag, a clue a hole, both in the size of any key', keyLooks.join() === [
+    'K1 reusable, trap/rgb(209, 31, 26)/rgb(246, 245, 242)/2px/11+7',
+    'K2 clue/rgb(60, 138, 54)/rgb(246, 245, 242)/2px/11+4',
+  ].join(), keyLooks.join());
+  await page.evaluate(() => select('tool-assist'));
   await page.click('#graph-next');
   await page.reload();
   await page.waitForSelector('#rows tr[data-id]');
   check('archetypes: the URL restores the shown graph',
-    (await page.textContent('#detail-name')) === 'Endless Tool' && (await shown()).startsWith('Graph 2 of 2'), await shown());
+    (await page.textContent('#detail-name')) === 'Tool assist' && (await shown()).startsWith('Graph 2 of 2'), await shown());
   await page.evaluate(() => select('ambush-at-the-gate'));
   check('archetypes: another archetype starts at its first graph, and the ambush key is marked as active',
     (await shown()).startsWith('Graph 1 of 2') && (await page.textContent('#plan .plan-key')) === 'K1consumablestarts active',

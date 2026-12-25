@@ -203,7 +203,7 @@
     base_state: CLOSED
   name: Sequence Lock
   status: named
-  play_pattern: Spend every required key on the lock; a wrong use wastes the key and opens the trap side instead
+  play_pattern: Spend every required key on the lock; a wrong use wastes the key and opens the fail side instead
     of the success side.
   unusable_reason: ''
   productions:
@@ -211,7 +211,7 @@
   sheet_lp: 5
   examples:
   - offering of loot from enemies who desecrated a temple
-  - item to destroy in a gas room; gas potions or vent switches as a spare key
+  - item to destroy in a gas room; gas potions as a spare key
 - id: burning-bridges
   combination:
     key_usage: CONSUMABLE
@@ -440,7 +440,7 @@
   - '3'
   sheet_lp: 49
   examples:
-  - tripwire in the corridor triggers a trap
+  - a sealed door gives way to a bomb, an acid flask or a rare key; each is worth keeping for something else
 - id: point-of-no-return
   combination:
     key_usage: CONSUMABLE
@@ -1312,7 +1312,7 @@
   sheet_lp: 73
   examples:
   - ambush beyond a portal
-  - enemy disables portals with a lever after you teleport
+  - a burning candle keeps a portal open; the ambushers snuff it out once you are through, and carry a fresh one
 - id: wager
   combination:
     key_usage: CONSUMABLE

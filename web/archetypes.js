@@ -39,13 +39,11 @@ const DIMENSIONS = {
   },
 };
 const STATUSES = { named: 'Confirmed name.', proposed: 'Proposed, waiting for the owner.', unusable: 'Can’t be used.' };
-// How the example graph looks (graph_shape in archetype_view.py): its areas and the connections between them. In the
-// order of the list's groups.
+// The areas behind the lock (areas_behind in archetype_view.py). In the order of the list's
+// groups.
 const SHAPES = {
-  'two-areas-secret': ['Two areas, secret passage', 'The lock leads to one of two areas; a secret passage goes around it.'],
   'two-areas': ['Two areas', 'The lock leads to one of two areas.'],
-  'one-area-returns': ['One area, one-way back', 'The area behind the lock leads back around it, one way.'],
-  'one-area': ['One area', 'The lock leads to one area, with no other connection.'],
+  'one-area': ['One area', 'The lock leads to one area.'],
   none: ['No graph yet', 'No production creates these.'],
 };
 // Every choosable facet: the dimensions, the status and the shape.
@@ -58,11 +56,13 @@ const VALUE_LABELS = {
   REUSABLE: 'Reusable', CONSUMABLE: 'Consumable', PERMANENT: 'Permanent', TEMPORARY: 'Temporary',
   REQUIRED_OR_OPTIONAL: 'Req/Opt', FAILABLE: 'Failable', CLOSED: 'Closed', OPEN: 'Open',
   ...Object.fromEntries(Object.entries(SHAPES).map(([shape, [name]]) => [shape, name])),
-  // no archetype's first graph looks like this, so it is not a group
-  'one-area-secret': 'One area, secret passage',
+  // a single graph's tag also names its connections (graph_shape); the groups don't
+  'one-area-secret': 'One area, secret passage', 'two-areas-secret': 'Two areas, secret passage',
+  'one-area-returns': 'One area, one-way back', 'two-areas-returns': 'Two areas, one-way back',
 };
 // What a meta production does to a graph, for the caption.
-const META_EFFECTS = { P8: 'adds a key', P9: 'adds a secret passage' };
+const META_EFFECTS = { P8: 'adds a key', P9: 'adds a secret passage', P9b: 'replaces the one-way back with a secret passage (rare)' };
+const ADDITIONS = { clue: 'clue', secret: 'secret passage' };
 const GATE_CASES = [
   ['none active', { NAND: 1, NOR: 1, XNOR: 1 }], ['exactly one', { OR: 1, NAND: 1, XOR: 1 }],
   ['several, not all', { OR: 1, NAND: 1 }], ['all active', { AND: 1, OR: 1, XNOR: 1 }],
@@ -244,8 +244,10 @@ function lockLabels(archetype) {
 }
 
 function keyLabels(node) {
-  const kind = node.key_type === 'PRIMARY' ? '' : `, ${node.key_type.toLowerCase()}`;
-  return [node.id, `${valueLabel(node.reusability).toLowerCase()}${kind}`, ...(node.starts_active ? ['starts active'] : [])];
+  // a clue doesn't act on the lock, so its usage means nothing
+  if (node.key_type === 'CLUE') return [node.id, 'clue'];
+  const kind = [valueLabel(node.reusability), ...(node.key_type === 'PRIMARY' ? [] : [node.key_type]), ...(node.trap ? ['trap'] : [])];
+  return [node.id, kind.join(', ').toLowerCase(), ...(node.starts_active ? ['starts active'] : [])];
 }
 
 function renderPlan(archetype) {
@@ -258,16 +260,23 @@ function renderPlan(archetype) {
     $('plan').setAttribute('aria-label', `No graph yet for ${archetype.name}`);
     return;
   }
-  const { productions, then, failable, graph } = graphs[view.graph];
+  const { productions, then, left_out: leftOut, graph } = graphs[view.graph];
   drawCirclePlan($('plan'), graph, { lockLabels: lockLabels(archetype), keyLabels });
   $('plan').setAttribute('aria-label', `Circle plan of ${archetype.name}`);
   $('graph-position').textContent = `Graph ${view.graph + 1} of ${graphs.length}`;
-  $('graph-caption').textContent = `Built by ${productions.join(' or ')}${failable ? ' in failable content' : ''}, starting from`
-    + ` area A0${then ? `; then ${then} ${META_EFFECTS[then]}` : ''}.`;
+  const failArea = graph.nodes.find((node) => node.outcome === 'fail');
+  const rare = then === 'P9' && failArea && graph.edges.some((edge) => edge.mode === 'secret' && edge.source === failArea.id);
+  $('graph-caption').textContent = leftOut.length
+    ? `The core of what ${productions.join(' or ')} builds from area A0, without the ${leftOut.map((addition) => ADDITIONS[addition]).join(' and ')}.`
+      + (leftOut.includes('secret') ? ' The passage is there because the goal lies behind the lock, and failing must not lose it.' : '')
+    : `Built by ${productions.join(' or ')}, starting from area A0${then ? `; then ${then} ${META_EFFECTS[then]}${rare ? ' to the fail area (rare)' : ''}` : ''}.`;
+  const keys = graph.nodes.filter((node) => node.type === 'key');
   $('graph-legend').replaceChildren(
     legendItem('key', COLORS.access.border, 'circle: an area', COLORS.access.fill),
     legendItem('lock', COLORS.lock.border, 'lock, where two areas touch', COLORS.lock.fill),
     legendItem('key', COLORS.key.border, 'key (input), in the area it lies in', COLORS.key.fill),
+    ...(keys.some((node) => node.trap) ? [legendItem('key trap', COLORS.trap, 'trap: using it triggers the fail state', COLORS.key.fill)] : []),
+    ...(keys.some((node) => node.key_type === 'CLUE') ? [legendItem('key clue', COLORS.key.border, 'clue: a hint, doesn’t act on the lock')] : []),
   );
 }
 
@@ -281,11 +290,7 @@ function turnGraph(step) {
 
 function createdByText(archetype) {
   if (!isUsed(archetype)) return 'unused';
-  const numbers = (failable) => [...new Set(archetype.created_by
-    .filter((source) => source.failable === failable).map((source) => `P${source.number}`))];
-  const [ordinary, failable] = [numbers(false), numbers(true).filter((number) => !numbers(false).includes(number))];
-  return `created by ${[ordinary.join(', '), failable.length ? `${failable.join(', ')} in failable content` : '']
-    .filter(Boolean).join('; ')}`;
+  return `created by ${productionNumbers(archetype).join(', ')}`;
 }
 
 function renderDetail() {

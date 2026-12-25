@@ -1,13 +1,13 @@
 'use strict';
 
 // Circle plan of a graph with one lock, as SVG. Every area is a circle, and the lock is the point where the circle
-// of the area in front of it touches the circle of the area behind it. Of two areas behind one lock, the trap is a
+// of the area in front of it touches the circle of the area behind it. Of two areas behind one lock, the fail area is a
 // smaller circle inside the other, touching it at the lock too. Keys lie on the circle of their area. The area's own
 // marker sits across from the lock, or in the middle when the circle holds nothing but the lock.
 
 const PLAN = {
   front: 110, behind: 90, behindEmpty: 64, outer: 110, inner: 58, // circle radii
-  area: 25, lock: 20, key: 11, // marker sizes
+  area: 25, lock: 20, key: 11, clueHole: 4, trapCore: 7, // marker sizes
   lineHeight: 16,
 };
 
@@ -42,7 +42,7 @@ function planLayout({ nodes, edges }) {
 
   const behind = reaches(lock.id);
   const inner = behind.length > 1
-    ? behind.find((area) => ['trap', 'killzone'].includes(area.outcome)) || behind.at(-1) : null;
+    ? behind.find((area) => area.outcome === 'fail') || behind.at(-1) : null;
   const radius = (area) => {
     if (behind.length > 1) return area === inner ? PLAN.inner : PLAN.outer;
     return reaches(area.id).length ? PLAN.behind : PLAN.behindEmpty;
@@ -62,12 +62,14 @@ function textLines(lines, x, y, anchor) {
 }
 
 function keyMarker({ node, angle, x, y }, labels) {
-  const group = svgElement('g', { class: 'plan-key', 'data-id': node.id });
+  const group = svgElement('g', { class: `plan-key${node.key_type === 'CLUE' ? ' clue' : ''}${node.trap ? ' trap' : ''}`, 'data-id': node.id });
   const size = PLAN.key;
   group.append(svgElement('circle', { cx: x, cy: y, r: size }));
+  if (node.key_type === 'CLUE') group.append(svgElement('circle', { class: 'hole', cx: x, cy: y, r: PLAN.clueHole }));
+  if (node.trap) group.append(svgElement('circle', { class: 'core', cx: x, cy: y, r: PLAN.trapCore }));
   // The label goes outside the circle, on the side the key faces.
   const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
-  const anchor = dx > 0.5 ? 'start' : dx < -0.5 ? 'end' : 'middle';
+  const anchor = dx > 0.6 ? 'start' : dx < -0.6 ? 'end' : 'middle';
   const labelX = x + (anchor === 'middle' ? 0 : dx * (size + 8));
   const height = (labels.length - 1) * PLAN.lineHeight;
   const labelY = anchor !== 'middle' ? y + 5 - height / 2 : dy < 0 ? y - size - 8 - height : y + size + 18;
@@ -140,7 +142,7 @@ function drawCirclePlan(svg, graph, { lockLabels, keyLabels }) {
   const passages = graph.edges.filter((edge) => edge.mode === 'returns' || (edge.mode === 'secret' && edge.source < edge.target))
     .sort((a, b) => span(a) - span(b));
   // the longer one runs below the shorter one
-  passages.forEach((edge, index) => content.append(passage(edge.mode, byArea[edge.source], byArea[edge.target], 240 + 90 * index,
+  passages.forEach((edge, index) => content.append(passage(edge.mode, byArea[edge.source], byArea[edge.target], 290 + 90 * index,
     index === passages.length - 1)));
   for (const circle of circles) {
     const hasPassage = passages.some((edge) => [edge.source, edge.target].includes(circle.area.id));

@@ -32,6 +32,59 @@ or [[wiki/questions/scope-and-open-questions|Scope and open questions]].
 
 ## 2026-12-25
 
+### A failable lock is not the same as a lock in failable content
+
+Replaces the lock part of [[#Failable means content the player can lose access to]].
+On an area or key, FAILABLE still means content the player can lose access to. On a
+lock it means the lock itself can be failed. A chest (P1) in a failable area stays a
+Locked Chest, a gate (P2) a Gate Lock and a decision (P3) Pick your poison. No
+production creates Endless Tool any more. A gambit needs both options visibly tied to
+the system that locks out the other one, as in P7b.
+
+### Passages, clues and extra keys are additions, not part of an archetype
+
+Secret passages, clue keys and extra keys modify an archetype's graph. A one-way way
+back stays part of Tripwire and Death trap: the player can set off the trigger and
+rush in before the way closes, and nothing in the graph can rule that out. It may be
+dropped only once there is a specific case where it is known to be unnecessary.
+
+### Pick your poison needs a real choice in required content
+
+P3 adds two consumable keys where the lock is required; in optional or failable
+content one is enough.
+
+### A secret passage into a fail area is rare
+
+P9 leads one there in about one case in ten. Where the fail area has a one-way back,
+the passage replaces it (P9b) and, as the only way out, never moves behind another
+lock. Later this should depend on the flavour, see
+[[wiki/concepts/flavour-spread-and-archetype-weights|Flavour spread and archetype weights]].
+
+### One name for the area a failed lock leads to: fail area
+
+It replaces "trap area" (P7a) and "killzone" (P7c); the outcome is `fail`. Death trap
+forces the player into its fail area, so P7c adds a one-way back to the area before
+the lock. Sequence lock only opens its fail area, so it needs none.
+
+### Trap keys and clues
+
+- A key that triggers the fail state is marked `trap`: red outline and tag. On a NOR
+  lock (P5, P7c) every key is a trap, so the gate keeps its meaning; Sequence lock
+  (P7a) has an ordinary key and a trap key.
+- P5 and P7c start with one trap key. Complexity increase (P8) duplicates it with the
+  same settings, beside the first.
+- A trap key that forces the player into a fail area (Death trap) stays in one area
+  with its lock and the way back, so the player can retry. No production moves such a
+  lock deeper. A trap key that shuts or opens something for good (Tripwire, Sequence
+  lock) may lie away from its lock.
+- A trap key lies only in an area that also holds an ordinary key, so a lock never
+  leads to nothing but a tripwire.
+- A clue doesn't act on the lock, so it shows no usage. It is drawn as a ring with a
+  green outline much wider than a trap key's.
+- Trap and clue keys show their environment biome too: its border goes around the
+  red or green outline.
+- TODO, not used yet: a **fake clue**, drawn with both outlines.
+
 ### The ambush key starts active
 
 The enemies waiting in the ambush hold the lock's input active from the start, so the
@@ -87,7 +140,7 @@ no variant d.
 Access mode FAILABLE marks content the player can lose access to, not only a
 lock the player can fail. A new lock therefore inherits FAILABLE from the area,
 lock or key it is built on: a chest (P1) inside a failable area is a Sequence
-Lock, a gate (P2) there is Endless Tool.
+Lock, a gate (P2) there is Endless Tool. *(The lock part was replaced on 2026-12-25.)*
 
 ## 2026-11-24
 

@@ -71,10 +71,12 @@ but cannot change which locks get created.
   encounter theme (Mechanical, Traps), or a separate layer. If it is the
   encounter theme, this moves the existing spread before the productions.
 - Weights need a choice to act on: today a production's archetype follows from
-  its lock attributes and the access mode it inherits, and nothing picks among
+  its lock attributes, and nothing picks among
   archetypes.
 - Candidate flavours for puzzles, besides the environment biomes: **Mineshaft**
   with minecarts and rail switches (Shifting Fork's mine-cart junction, tracks
   as routes, carts as moving platforms or weights).
+- A falling-apart flavour could make secret passages into fail areas common; until
+  flavours drive productions they have a fixed small chance (`RARE_CHANCE`).
 - Where the per-flavour weights live: likely a field of each entry in
   `data/archetypes.yaml`, added with part 6.

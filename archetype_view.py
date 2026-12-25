@@ -1,8 +1,8 @@
-"""Archetypes for the GUI's archetype view: each matrix cell with the productions creating it and the graph they build.
+"""Archetypes for the GUI's archetype view: each matrix cell with the productions creating it and the graphs they build.
 
-Which productions create an archetype is found by running them on the seed graph, in ordinary and in failable
-content, not read from the data file's `productions` field: the access mode a production inherits decides which
-archetype comes out (P1 makes a Locked Chest, but a Sequence Lock in failable content).
+Which productions create an archetype is found by running them on the seed graph, not read from the data file's
+`productions` field. Secret passages and clues are additions to an archetype, not part of what it is, so its core graph
+leaves them out. A one-way way back stays: without it the player could be locked in.
 """
 from functools import lru_cache
 from random import Random
@@ -12,7 +12,7 @@ import networkx as nx
 from archetypes import DIMENSIONS, lock_archetype
 from lock_and_key_productions import PRODUCTIONS
 from main import ARCHETYPES, base_graph
-from nodes import Access, AccessMode
+from nodes import Access, KeyType
 from story_export import graph_to_json
 
 
@@ -26,60 +26,81 @@ def without_seed_nodes(G: nx.DiGraph) -> nx.DiGraph:
     return G
 
 
-def build(names: list, access: AccessMode) -> nx.DiGraph | None:
-    """The seed graph in content of this access mode with the productions applied in turn; None when one doesn't match."""
+def core_graph(G: nx.DiGraph) -> tuple:
+    """(the graph without additions, the additions left out: `clue`, `secret`)."""
+    core = G.copy()
+    passages = [(u, v) for u, v, mode in G.edges(data='mode') if mode == 'secret']
+    clues = {node for node, data in G.nodes(data=True) if data.get('key_type') == KeyType.CLUE}
+    core.remove_edges_from(passages)
+    core.remove_nodes_from(clues)
+    for _, data in core.nodes(data=True):
+        if 'keys' in data:
+            data['keys'] = data['keys'] - clues
+    return core, [name for name, found in (('clue', clues), ('secret', passages)) if found]
+
+
+def build(names: list) -> nx.DiGraph | None:
+    """The seed graph with the productions applied in turn; rare matches included. None when one doesn't
+    match."""
     G = base_graph()
-    for node in ('A0', 'K0'):
-        G.nodes[node]['access_mode'] = access
-    return G if all(PRODUCTIONS[name].apply(G, Random(0)) for name in names) else None
+    return G if all(PRODUCTIONS[name].apply(G, Random(0), allow_rare=True) for name in names) else None
 
 
 def production_graphs() -> dict:
-    """{archetype id: its graphs}: each production's result, then what a meta production (P8, P9) makes of it.
+    """{archetype id: its graphs}: each production's core graph, its full result when that has additions, and then
+    what a meta production (P8, P9, P9b) makes of the result.
 
-    A graph is {productions, then, failable, shape, graph}. `productions` holds every variant that builds this same
-    graph and `then` the meta production applied after it, or None. Ordinary content comes before failable.
+    A graph is {productions, then, left_out, areas, shape, graph}. `productions` holds every variant that builds this same
+    graph, `then` the meta production applied after it, or None, and `left_out` the additions a core graph lacks.
     """
     found = {}
+
+    def add(archetype, name, then, left_out, G):
+        graphs = found.setdefault(archetype.id, [])
+        graph = graph_to_json(G)
+        same = next((entry for entry in graphs if entry['graph'] == graph), None)
+        if same:
+            same['productions'].append(name)
+        else:
+            graphs.append({'productions': [name], 'then': then, 'left_out': left_out, 'areas': areas_behind(G),
+                           'shape': graph_shape(G), 'graph': graph})
+
     metas = [name for name, production in PRODUCTIONS.items() if production.role == 'meta']
     for then in (None, *metas):
-        for access in (AccessMode.REQUIRED, AccessMode.FAILABLE):
-            for name in PRODUCTIONS:
-                G = None if name in metas else build([name, then] if then else [name], access)
-                if G is None:
-                    continue
-                [lock] = [node for node, data in G.nodes(data=True) if data['type'] == 'lock' and node != 'L0']
-                graphs = found.setdefault(lock_archetype(ARCHETYPES, G, lock).id, [])
-                G = without_seed_nodes(G)
-                graph = graph_to_json(G)
-                same = next((entry for entry in graphs if entry['graph'] == graph), None)
-                if same:
-                    same['productions'].append(name)
-                else:
-                    graphs.append({'productions': [name], 'then': then, 'failable': access == AccessMode.FAILABLE,
-                                   'shape': graph_shape(G), 'graph': graph})
+        for name in PRODUCTIONS:
+            G = None if name in metas else build([name, then] if then else [name])
+            if G is None:
+                continue
+            [lock] = [node for node, data in G.nodes(data=True) if data['type'] == 'lock' and node != 'L0']
+            archetype = lock_archetype(ARCHETYPES, G, lock)
+            G = without_seed_nodes(G)
+            core, left_out = core_graph(G)
+            if left_out and not then:
+                add(archetype, name, None, left_out, core)
+            add(archetype, name, then, [], G)
     return found
 
 
-def graph_shape(G: nx.DiGraph) -> str:
-    """How an example graph looks: its areas behind the lock and the extra connection between areas, if any.
-
-    `one-area` or `two-areas`, with `-returns` (a one-way way back) or `-secret` (a secret passage) added. Keys don't
-    count.
-    """
+def areas_behind(G: nx.DiGraph) -> str:
     lock = next(node for node, data in G.nodes(data=True) if data['type'] == 'lock')
-    areas = {1: 'one-area', 2: 'two-areas'}[len(Access.access_successors(G, lock))]
+    return {1: 'one-area', 2: 'two-areas'}[len(Access.access_successors(G, lock))]
+
+
+def graph_shape(G: nx.DiGraph) -> str:
+    """How a graph looks: `one-area` or `two-areas` behind the lock, with `-returns` (a one-way way back) or `-secret`
+    (a secret passage) added. Keys don't count.
+    """
     connections = {mode for _, _, mode in G.edges(data='mode')} - {'access', 'unlocks'}
-    return '-'.join([areas, *sorted(connections)])
+    return '-'.join([areas_behind(G), *sorted(connections)])
 
 
 @lru_cache(maxsize=1)
 def archetype_list() -> list:
     """Every archetype in matrix order, as JSON-ready dicts.
 
-    `created_by` lists {production, number, failable} and `graphs` the graphs these productions build (see
-    production_graphs). Both are empty for combinations no production creates. `shape` groups the archetypes by how
-    their first graph looks (see graph_shape), and is None without a graph.
+    `created_by` lists {production, number} and `graphs` the graphs these productions build (see
+    production_graphs). Both are empty for combinations no production creates. `shape` groups the archetypes by the
+    number of areas behind the lock (see areas_behind), and is None without a graph.
     """
     created = production_graphs()
     result = []
@@ -93,9 +114,9 @@ def archetype_list() -> list:
             'play_pattern': archetype.play_pattern,
             'unusable_reason': archetype.unusable_reason,
             'examples': list(archetype.examples),
-            'created_by': [{'production': name, 'number': PRODUCTIONS[name].number, 'failable': entry['failable']}
-                           for entry in graphs if not entry['then'] for name in entry['productions']],
-            'shape': graphs[0]['shape'] if graphs else None,
+            'created_by': [{'production': name, 'number': PRODUCTIONS[name].number}
+                           for name in (graphs[0]['productions'] if graphs else [])],
+            'shape': graphs[0]['areas'] if graphs else None,
             'graphs': graphs,
         })
     return result

@@ -44,10 +44,10 @@ front of:
 | 4 | Tripwire | NOR · OPEN · PERM · FAILABLE · keys 2 | consumable primary, optional | trap an area behind a tripwire; parent `X != FAILABLE` | LP 45 Tripwire trap (sheet P5) | – |
 | 5 | Ambush | NAND · OPEN · TEMP · OPTIONAL · keys 1 | reusable primary inside the area | area with its key inside works as an ambush | LP 73 Ambush at the Gate (sheet P4, XOR/consumable) | – |
 | 6 | Tool assist | OR · CLOSED · TEMP · FAILABLE · keys 2 | consumable primary + consumable spare | obstacle passable with a consumable tool | LP 55 Tool assist | – |
-| 7a | Sequence lock | AND · CLOSED · PERM | consumable primary, failable | one lock, a trap area and a success area | LP 5 | – |
+| 7a | Sequence lock | AND · CLOSED · PERM | consumable primary, failable | one lock, a fail area and a success area | LP 5 | – |
 | 7b | Gambit puzzle | OR · CLOSED · PERM · FAILABLE · keys 2 | consumable primary + spare | two equal areas, only one opens for good | LP 53 | – |
-| 7c | Death trap | NOR · CLOSED · TEMP · FAILABLE | reusable clue | failure drops the player into a killzone area they may escape | LP 38 | – |
-| 8 | Complexity increase | (any lock with < 3 keys, not failable) | +1 key | adds a key to an existing puzzle lock | – | – |
+| 7c | Death trap | NOR · CLOSED · TEMP · FAILABLE | reusable clue | failure drops the player into a fail area with a way back | LP 38 | – |
+| 8 | Complexity increase | (any lock with < 3 keys, failable only if its keys are traps) | +1 key | adds a key to an existing puzzle lock | – | – |
 | 9 | Failure decrease | – | – | adds a **secret** edge from the area before a failable lock to the area behind it | – | – |
 
 Productions 8 and 9 are meta-rules: they tune difficulty and recoverability
@@ -56,7 +56,7 @@ instead of adding a new archetype.
 ## Implementation status
 
 All productions are in code as `lock_and_key_productions/rules.py`: `P1a`–`P1c`,
-`P2a`–`P2c`, `P3a`–`P3c`, `P4`, `P5`, `P6`, `P7a`–`P7c`, `P8` and `P9`, each with a
+`P2a`–`P2c`, `P3a`–`P3c`, `P4`, `P5`, `P6`, `P7a`–`P7c`, `P8`, `P9` and `P9b`, each with a
 role (proposal for part 4: `spread`, `filler`, `objective`, `meta`).
 
 They follow the diagrams, with the [[wiki/questions/owner-decisions|owner decisions of 2026-11-26]]
@@ -65,16 +65,22 @@ P3's lock CLOSED, Ambush as XOR with a consumable key, P7a's lock FAILABLE. So t
 table above still shows the doc's attributes for P3, P4, P5 and 7a.
 
 Details the diagrams leave open, as implemented:
-- `X` is the access mode of the matched area (a), lock (b) or key (c), so a lock
-  built in failable content is failable too (FAILABLE = content the player can
-  lose access to, owner decision 2026-11-26).
-- Variant c matches any key, including the goal key, whose lock is the open
+- `X` is the access mode of the matched area (a), lock (b) or key (c). New areas
+  and keys take it; an ordinary lock in failable content is OPTIONAL, as FAILABLE on
+  a lock means the lock itself can be failed (owner decision 2026-12-25).
+- Variant b matches any closed lock but a Death trap's, which stays with its trap key.
+- Variant c matches any key but a trap key, including the goal key, whose lock is the open
   entrance; that is how the goal moves deeper.
-- Tripwire draws `keys(2)` but one key; it has one key. Its area returns to the
+- Tripwire and Death trap have one trap key, which P8 can duplicate; Sequence lock
+  has a trap key and an ordinary one (owner decision 2026-12-25). Tripwire's area returns to the
   area before it (edge mode `returns`).
-- A lock opened only by a clue (7c Death trap) takes its key usage from the clue.
+- A lock opened only by a clue takes its key usage from the clue; no production
+  builds one now.
 - P8 skips the entrance lock and needs a primary key to copy its usage from.
-- P9 adds the secret passage in both directions and only once per lock.
+- P9 adds the secret passage in both directions and only once per lock. Into a fail
+  area it does so rarely (`RARE_CHANCE`), and not where a one-way back exists: there
+  `P9b` replaces the way back, just as rarely. A passage to a fail area never moves
+  behind another lock.
 - P7a is the only `objective`: it matches the area holding the goal, moves the
   goal into its success area and adds a secret passage there in the same step
   ([[wiki/questions/owner-decisions|owner decision 2026-11-26]]). P7b is a filler.

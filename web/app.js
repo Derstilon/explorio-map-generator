@@ -32,12 +32,25 @@ const EDGE_HEADINGS = {
 const TOOLTIP_FIELDS = [
   ['role', 'Role'], ['type', 'Type'], ['created_by', 'Created by'], ['depth', 'Depth'],
   ['logic_gate', 'Logic gate'], ['lock_state', 'Base state'], ['open_mode', 'Open mode'], ['access_mode', 'Access'],
-  ['reusability', 'Key usage'], ['key_type', 'Key type'], ['starts_active', 'Starts active'], ['lock', 'Opens lock'], ['keys', 'Keys'], ['locks', 'Locks'],
+  ['reusability', 'Key usage'], ['key_type', 'Key type'], ['starts_active', 'Starts active'], ['trap', 'Trap'], ['lock', 'Opens lock'], ['keys', 'Keys'], ['locks', 'Locks'],
   ['outcome', 'Outcome'], ['env_biome', 'Environment biome'], ['enc_biome', 'Encounter biomes'], ['archetype', 'Archetype'], ['flavour', 'Flavour'],
   ['complexity', 'Complexity'],
 ];
 
 const state = { derivation: null, frame: 0, positions: {}, biomeColors: {}, playTimer: null, productions: [] };
+
+const CLUE_HOLE = '#f6f5f2';
+
+/** Style of a key with a biome's border and, inside it, a ring of the given color and width around the fill. */
+function ringInsideBiome(fill, color, ringWidth) {
+  const size = 40;
+  const border = 5;
+  const stop = `${(100 * (size / 2 - border / 2 - ringWidth)) / size}%`; // Cytoscape's gradient radius is the node's width
+  return {
+    width: size, height: size, 'border-color': 'data(envColor)', 'border-width': border, 'background-fill': 'radial-gradient',
+    'background-gradient-stop-colors': `${fill} ${fill} ${color} ${color}`, 'background-gradient-stop-positions': `0% ${stop} ${stop} 100%`,
+  };
+}
 
 const cy = cytoscape({
   container: $('graph'),
@@ -58,6 +71,13 @@ const cy = cytoscape({
     { selector: 'node[type="lock"]', style: { shape: 'diamond' } },
     { selector: 'node[type="key"]', style: { shape: 'ellipse' } },
     { selector: 'node[envColor]', style: { 'border-color': 'data(envColor)', 'border-width': 5 } },
+    // A clue is a ring; its outline is much wider than a trap key's. The border is centred on the edge, so the smaller
+    // nodes come out as large as a regular key.
+    { selector: 'node[key_type="CLUE"]', style: { 'background-color': CLUE_HOLE, 'border-color': COLORS.key.border, 'border-width': 9, width: 33, height: 33 } },
+    { selector: 'node[?trap]', style: { 'border-color': COLORS.trap, 'border-width': 3, width: 39, height: 39 } },
+    // With a biome its border stays outside, as on any key, and the outline is drawn inside it.
+    { selector: 'node[key_type="CLUE"][envColor]', style: ringInsideBiome(CLUE_HOLE, COLORS.key.border, 8) },
+    { selector: 'node[?trap][envColor]', style: ringInsideBiome(COLORS.key.fill, COLORS.trap, 3) },
     {
       selector: 'node[pieCount > 0]',
       style: {
@@ -203,7 +223,9 @@ function badge(node) {
   if (node.type === 'lock') {
     return [node.logic_gate, SHORT[node.lock_state], SHORT[node.open_mode], SHORT[node.access_mode]].join(' · ');
   }
-  if (node.type === 'key') return [SHORT[node.reusability], SHORT[node.key_type]].join(' · ');
+  // a clue doesn't act on its lock, so its usage means nothing
+  if (node.key_type === 'CLUE') return SHORT.CLUE;
+  if (node.type === 'key') return [SHORT[node.reusability], SHORT[node.key_type], ...(node.trap ? ['TRAP'] : [])].join(' · ');
   return node.depth === null || node.depth === undefined ? '' : `depth ${node.depth}`;
 }
 
@@ -302,11 +324,13 @@ function renderLegend() {
     legendItem('access', COLORS.access.border, 'Area (access node)', COLORS.access.fill),
     legendItem('lock', COLORS.lock.border, 'Lock: gate · state · mode · access', COLORS.lock.fill),
     legendItem('key', COLORS.key.border, 'Key: usage · type', COLORS.key.fill),
+    legendItem('key trap', COLORS.trap, 'Trap key: using it triggers the fail state', COLORS.key.fill),
+    legendItem('key clue', COLORS.key.border, 'Clue: a hint, doesn’t act on the lock'),
     legendItem('lock', GOLD.border, 'START: entrance lock, the player begins in the area it opens', GOLD.fill),
     legendItem('key', GOLD.border, 'GOAL: the dungeon key, the zone objective', GOLD.fill),
     legendItem('edge', '#7b8794', 'access: makes reachable'),
     legendItem('edge unlocks', '#b23a36', 'unlocks: key opens lock'),
-    legendItem('edge returns', '#7b8794', 'returns: one-way way back from a trap area'),
+    legendItem('edge returns', '#7b8794', 'returns: one-way way back to the area before the lock'),
     legendItem('edge secret', '#6a3d9a', 'secret: secret passage around a failable lock'),
     legendItem('edge', '#f2b705', 'added in this step'),
   ];
@@ -353,7 +377,7 @@ function showTooltip(event) {
   if (element.isNode()) {
     heading.textContent = data.id;
     for (const [field, name] of TOOLTIP_FIELDS) {
-      if (!(field in data)) continue;
+      if (!(field in data) || (field === 'reusability' && data.key_type === 'CLUE')) continue;
       if (field === 'archetype') addArchetypeRows(addRow, data.archetype);
       else addRow(name, data[field]);
     }
@@ -564,6 +588,13 @@ function exportSvg() {
       parts.push(`<polygon points="${tx(x)},${ty(y - h / 2)} ${tx(x + w / 2)},${ty(y)} ${tx(x)},${ty(y + h / 2)} ${tx(x - w / 2)},${ty(y)}" ${attrs}/>`);
     } else {
       parts.push(`<ellipse cx="${tx(x)}" cy="${ty(y)}" rx="${w / 2}" ry="${h / 2}" ${attrs}/>`);
+      const clue = node.data('key_type') === 'CLUE';
+      if (clue || node.data('trap')) { // the ring lies inside a biome's border and replaces the plain one
+        const ringWidth = clue ? 8 : 3;
+        const outer = node.data('envColor') ? w / 2 - strokeWidth / 2 : w / 2 + strokeWidth / 2;
+        parts.push(`<circle class="${clue ? 'clue' : 'trap'}" cx="${tx(x)}" cy="${ty(y)}" r="${outer - ringWidth / 2}"`
+          + ` fill="${clue ? CLUE_HOLE : fill}" stroke="${clue ? COLORS.key.border : COLORS.trap}" stroke-width="${ringWidth}"/>`);
+      }
     }
     parts.push(...encounterSlicesSvg(node, tx, ty));
     const lines = node.hasClass('with-badge') ? node.data('labelWithBadge').split('\n') : [node.data('label')];

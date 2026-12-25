@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Explorio Archetypes</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside id="sidebar">
+    <h1>Explorio story graph</h1>
+    <nav id="views">
+      <a href="./" data-view="generator">Generator</a>
+      <a href="archetypes.html" data-view="archetypes">Archetypes</a>
+    </nav>
+
+    <section>
+      <h2>Search</h2>
+      <input id="search" type="search" placeholder="Name, pattern or use case" aria-label="Search archetypes">
+      <label class="check"><input id="hide-unused" type="checkbox"> Hide unused combinations</label>
+      <p class="hint">Unused: no production of the generator creates it yet.</p>
+      <label class="check"><input id="group" type="checkbox"> Group by graph shape</label>
+      <p class="hint">Shape: how many areas lie behind the lock, and whether a one-way back or a secret passage connects
+        the areas around it. Keys and the lock's own settings don't count, and an archetype with several graphs goes by its first.</p>
+    </section>
+
+    <section>
+      <h2>Filter</h2>
+      <div id="filters"></div>
+      <button id="reset" type="button">Reset filters</button>
+    </section>
+  </aside>
+
+  <main id="archetypes">
+    <header id="status"><span id="count" aria-live="polite"></span></header>
+    <p id="error" class="error" hidden></p>
+    <div id="browser">
+      <div id="list">
+        <table>
+          <thead><tr id="columns"></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="empty" hidden>No archetype matches these filters.</p>
+      </div>
+      <article id="detail">
+        <header>
+          <h2 id="detail-name"></h2>
+          <div id="detail-tags"></div>
+        </header>
+        <div id="plan-panel">
+          <div id="plan-frame">
+            <svg id="plan" role="img"></svg>
+            <p id="no-graph">There is no graph yet for this archetype.</p>
+          </div>
+          <div id="carousel" role="group" aria-label="Graphs of this archetype">
+            <button id="graph-previous" type="button" aria-label="Previous graph">‹</button>
+            <span id="graph-position" aria-live="polite"></span>
+            <button id="graph-next" type="button" aria-label="Next graph">›</button>
+          </div>
+          <p id="graph-caption" class="hint"></p>
+          <div id="graph-legend"></div>
+        </div>
+        <h3>What it does</h3>
+        <p id="detail-pattern"></p>
+        <h3>How the lock works</h3>
+        <dl id="detail-combination"></dl>
+        <h3>When the gate condition holds</h3>
+        <div id="detail-gate"></div>
+        <p class="hint">For any number of keys: a lock with one key can get more. A key marked “starts active” in the
+          graph counts as active from the beginning.</p>
+        <h3>Use cases</h3>
+        <ul id="detail-examples"></ul>
+      </article>
+    </div>
+  </main>
+
+  <script src="common.js"></script>
+  <script src="circle-plan.js"></script>
+  <script src="archetypes.js"></script>
+</body>
+</html>

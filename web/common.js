@@ -22,3 +22,13 @@ function legendItem(swatchClass, color, text, fill) {
   item.append(swatch, label);
   return item;
 }
+
+// Links between the views keep the other view's parameters: each view saves its URL hash when it is left.
+function linkViews(current) {
+  window.addEventListener('pagehide', () => sessionStorage.setItem(`view:${current}`, location.hash));
+  // pageshow also fires when back/forward restores the page from memory
+  window.addEventListener('pageshow', () => document.querySelectorAll('#views a[data-view]').forEach((link) => {
+    if (link.dataset.view === current) link.setAttribute('aria-current', 'page');
+    else link.hash = sessionStorage.getItem(`view:${link.dataset.view}`) || '';
+  }));
+}

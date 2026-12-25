@@ -223,6 +223,264 @@ async function download(page, buttonId) {
   await page.goto(`${baseUrl}#seed=42&steps=9`);
   await waitForFrames(page, 12);
   await page.screenshot({ path: screenshotPath });
+
+  // 8. Archetype view: list, filters, sorting, detail graph, URL, and the way back to the same generator graph (not
+  // seed 42, the default).
+  await page.fill('#seed', '7');
+  await page.click('#generate');
+  await page.waitForFunction(() => document.querySelector('#status-seed').textContent === 'Seed 7', null, { timeout: 15000 });
+  await page.click('#views a[data-view="archetypes"]');
+  await page.waitForSelector('#rows tr[data-id]');
+  const rows = () => page.$$eval('#rows tr[data-id]', (list) => list.map((row) => [...row.cells].map((cell) => cell.textContent)));
+  const rowNames = async () => (await rows()).map((row) => row[0]).join();
+  const all = await (await fetch(`${baseUrl}api/archetypes`)).json();
+  const generated = all.filter((archetype) => archetype.created_by.length);
+  check('archetypes: all 96 combinations are listed, unused ones too',
+    (await rows()).length === 96 && (await rows()).filter((row) => row.at(-1) === 'unused').length === 96 - generated.length);
+  const groups = () => page.$$eval('#rows tr', (list) => list.reduce((all, row) => {
+    if (row.className === 'group') all.push([row.textContent, 0]);
+    else if (all.length) all.at(-1)[1] += 1;
+    return all;
+  }, []));
+  const shapes = await groups();
+  check('archetypes: the list is grouped by graph shape',
+    shapes.map(([title, count]) => `${title.split(' · ')[0]}/${count}`).join()
+      === 'Two areas, secret passage 1/1,Two areas 2/2,One area, one-way back 1/1,One area 6/6,No graph yet 86/86', JSON.stringify(shapes.map(([title]) => title)));
+  await page.click('#filters button[data-value="two-areas"]');
+  check('archetypes: a shape can be filtered', (await rows()).map((row) => row[0]).sort().join() === 'Death Trap,Gambit puzzle');
+  await page.click('#filters button[data-value="two-areas"]');
+  await page.check('#hide-unused');
+  check('archetypes: unused combinations can be hidden',
+    (await rows()).map((row) => row[0]).sort().join() === generated.map((archetype) => archetype.name).sort().join());
+  await page.uncheck('#hide-unused');
+  await page.uncheck('#group');
+  check('archetypes: grouping can be turned off', (await groups()).length === 0 && (await rows()).length === 96);
+  check('archetypes: without grouping or sorting the list is in matrix order',
+    (await rowNames()) === all.map((archetype) => archetype.name).join());
+  const columnOrders = {
+    gate: ['AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR'], key_usage: ['Reusable', 'Consumable'], open_mode: ['Permanent', 'Temporary'],
+    access: ['Req/Opt', 'Failable'], base_state: ['Closed', 'Open'], status: ['named', 'proposed'],
+    production: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7a, P1', 'P7b, P3', 'P7c', 'unused'],
+  };
+  const wrongColumns = [];
+  for (const [index, [column, order]] of Object.entries(columnOrders).entries()) {
+    await page.click(`#columns th[data-column="${column}"] button`);
+    const values = (await rows()).map((row) => row[index + 1]).filter((value, i, list) => value !== list[i - 1]);
+    if (values.join('|') !== order.join('|')) wrongColumns.push(`${column}: ${values.join('|')}`);
+  }
+  check('archetypes: every other column sorts too', !wrongColumns.length, wrongColumns.join('; ').slice(0, 200));
+  await page.click('#columns th[data-column="production"] button');
+  await page.click('#columns th[data-column="production"] button');
+  await page.click('#filters button[data-value="XOR"]');
+  await page.click('#filters button[data-value="XNOR"]');
+  await page.click('#filters button[data-value="FAILABLE"]');
+  const filtered = await rows();
+  const counts = await page.$$eval('#filters button', (list) => Object.fromEntries(list
+    .map((button) => [button.dataset.value, Number(button.querySelector('small').textContent)])));
+  check('archetypes: a filter shows what choosing it would give, its own facet left out',
+    [counts.AND, counts.XOR, counts.REQUIRED_OR_OPTIONAL, counts.FAILABLE, counts.CLOSED].join() === '8,8,16,16,8', JSON.stringify(counts));
+  check('archetypes: filters combine (either gate, and failable)',
+    filtered.length === 16 && filtered.every((row) => ['XOR', 'XNOR'].includes(row[1]) && row[4] === 'Failable'));
+  await page.click('#columns th[data-column="name"] button');
+  const names = (await rows()).map((row) => row[0]);
+  check('archetypes: a column header sorts', names.join() === [...names].sort((a, b) => a.localeCompare(b, 'en')).join());
+  await page.click('#columns th[data-column="name"] button');
+  check('archetypes: a second click reverses the order', (await rows()).map((row) => row[0]).join() === [...names].reverse().join());
+  await page.click('#columns th[data-column="name"] button');
+  check('archetypes: a third click restores the matrix order', (await rows()).map((row) => row[0]).join() === filtered.map((row) => row[0]).join());
+  await page.click('#reset');
+  await page.fill('#search', 'mirror beam');
+  check('archetypes: search covers the use cases', (await rows()).some((row) => row[0] === 'Mirror Lock')
+    && (await rows()).length < 5, (await rows()).map((row) => row[0]).join());
+  await page.fill('#search', 'PLAIN sight');
+  check('archetypes: search covers the play pattern, in any case', (await rowNames()) === 'Mirror Lock', await rowNames());
+  await page.fill('#search', 'mirror beam');
+  await page.click('#rows tr[data-id="mirror-lock"]');
+  // where each area's marker sits on its circle; the plan draws circles and markers in the same order
+  const areaPlaces = () => page.evaluate(() => {
+    const circles = [...document.querySelectorAll('#plan .plan-circle')];
+    return [...document.querySelectorAll('#plan .plan-area')].map((area, i) => {
+      const [x, centre, radius] = [area.querySelector('circle').cx, circles[i].cx, circles[i].r].map((length) => length.baseVal.value);
+      return `${area.dataset.id} ${{ [-radius]: 'left', 0: 'middle', [radius]: 'right' }[x - centre]}`;
+    }).join();
+  });
+  const emptyPlan = await page.evaluate(() => [...document.querySelectorAll('#plan [data-id]')].map((node) => node.dataset.id).join()
+    + document.getElementById('plan').textContent);
+  check('archetypes: without a graph, a faded area and lock are shown under a notice',
+    emptyPlan === 'A0,L1A0' && (await areaPlaces()) === 'A0 left'
+    && (await page.$eval('#plan > g', (group) => Number(getComputedStyle(group).opacity))) < 0.5
+    && (await page.isVisible('#no-graph')) && (await page.isHidden('#graph-legend')), emptyPlan);
+  const text = await page.innerText('#detail');
+  await page.evaluate(() => select('gate-lock'));
+  const detail = await page.evaluate(() => ({
+    markers: ['area', 'lock', 'key'].map((type) => document.querySelectorAll(`#plan .plan-${type}`).length).join(),
+    lock: [...document.querySelectorAll('#plan .plan-lock tspan')].map((line) => line.textContent).join(' / '),
+  }));
+  check('archetypes: the detail shows the pattern and use cases, and the plan of a created one',
+    detail.markers === '2,1,2' && detail.lock === 'LOCK OR / starts closed / temporary / req/opt'
+    && (await page.isHidden('#no-graph')) && text.includes('Set every input alike') && text.includes('lighting the beam'), `${detail.markers} ${detail.lock}`);
+  const places = {
+    'locked-chest': 'A0 left,A1 middle', 'gate-lock': 'A0 left,A1 right', 'tripwire-trap': 'A0 left,A1 middle',
+    'sequence-lock': 'A0 left,A1 middle,A2 right', 'death-trap': 'A0 left,A1 right,A2 middle',
+  };
+  const misplaced = [];
+  for (const [id, expected] of Object.entries(places)) {
+    await page.evaluate((selected) => select(selected), id);
+    if ((await areaPlaces()) !== expected) misplaced.push(`${id}: ${await areaPlaces()}`);
+  }
+  check('archetypes: an area marker is across from the lock, or in the middle of an empty circle', !misplaced.length, misplaced.join('; '));
+  // [passage, arrowhead at the start, arrowhead at the end, area nearest to the end]
+  const passages = (id) => page.evaluate((selected) => {
+    select(selected);
+    return [...document.querySelectorAll('#plan .plan-passage')].map((passage) => {
+      const path = passage.querySelector('path');
+      const end = path.getPointAtLength(path.getTotalLength());
+      const distance = (area) => Math.hypot(area.querySelector('circle').cx.baseVal.value - end.x, area.querySelector('circle').cy.baseVal.value - end.y);
+      const nearest = [...document.querySelectorAll('#plan .plan-area')].sort((a, b) => distance(a) - distance(b))[0];
+      return [passage.classList[1], path.hasAttribute('marker-start'), path.hasAttribute('marker-end'), nearest.dataset.id].join(' ');
+    }).join();
+  }, id);
+  check('archetypes: the secret passage has an arrowhead at both ends, the way back only at the first area',
+    (await passages('sequence-lock')) === 'secret true true A2' && (await passages('tripwire-trap')) === 'returns false true A0',
+    `${await passages('sequence-lock')}; ${await passages('tripwire-trap')}`);
+  await page.evaluate(() => select('sequence-lock'));
+  check('archetypes: the detail says which productions create it, and where',
+    (await page.textContent('#detail-tags')).includes('created by P7a; P1 in failable content'), await page.textContent('#detail-tags'));
+  const gateRows = await page.evaluate(() => Object.fromEntries(view.archetypes.map((archetype) => {
+    select(archetype.id);
+    return [archetype.combination.gate, [...document.querySelectorAll('#detail-gate strong')].map((mark) => mark.textContent).join('')];
+  })));
+  check('archetypes: the gate table is right for every gate', JSON.stringify(gateRows) === JSON.stringify({
+    AND: '✗✗✗✓', OR: '✗✓✓✓', NAND: '✓✓✓✗', NOR: '✓✗✗✗', XOR: '✗✓✗✗', XNOR: '✓✗✗✓',
+  }), JSON.stringify(gateRows));
+  await page.evaluate(() => select('mirror-lock'));
+  await page.reload();
+  await page.waitForSelector('#rows tr[data-id]');
+  check('archetypes: the URL restores search and selection',
+    (await page.inputValue('#search')) === 'mirror beam' && (await page.textContent('#detail-name')) === 'Mirror Lock');
+  await page.fill('#search', 'no such thing');
+  check('archetypes: an empty result says so', (await page.isVisible('#empty')) && (await page.isHidden('#detail')));
+  await page.click('#reset');
+  await page.click('#rows tr[data-id]');
+  await page.keyboard.press('ArrowDown');
+  check('archetypes: arrow keys move the selection', (await page.textContent('#detail-name')) === (await rows())[1][0]);
+  const selectedIndex = async () => (await rowNames()).split(',').indexOf(await page.textContent('#detail-name'));
+  const visited = [];
+  for (const key of ['End', 'ArrowUp', 'Home']) {
+    await page.keyboard.press(key);
+    visited.push(await selectedIndex());
+  }
+  check('archetypes: End, ArrowUp and Home move the selection', visited.join() === '95,94,0', visited.join());
+  await page.click('#filters button[data-value="TEMPORARY"]');
+  await page.check('#hide-unused');
+  await page.uncheck('#group');
+  await page.click('#columns th[data-column="name"] button');
+  await page.click('#columns th[data-column="name"] button');
+  await page.reload();
+  await page.waitForSelector('#rows tr[data-id]');
+  check('archetypes: the URL restores filters, hidden unused ones, grouping and sorting',
+    (await rowNames()) === 'Tool assist,Gate Lock,Endless Tool,Death Trap,Ambush at the Gate' && (await groups()).length === 0
+    && (await page.isChecked('#hide-unused')) && !(await page.isChecked('#group')), await rowNames());
+  const plans = [];
+  for (const [archetype, index] of generated.flatMap((entry) => entry.graphs.map((_, i) => [entry, i]))) {
+    plans.push(await page.evaluate(({ id, index, nodes, passageCount }) => {
+      select(id);
+      for (let i = 0; i < index; i += 1) $('graph-next').click();
+      const { front, behind, lock } = planLayout(view.archetypes.find((entry) => entry.id === id).graphs[index].graph);
+      const circles = [front, ...behind];
+      // every circle passes through the lock: the front one on its left, those behind nested on its right
+      const touching = circles.every(({ centre, radius }) => centre.y === 0 && Math.abs(centre.x) === radius)
+        && front.centre.x < 0 && behind.every(({ centre }) => centre.x > 0)
+        && new Set(behind.map(({ radius }) => radius)).size === behind.length;
+      const lines = [...document.querySelectorAll('#plan .plan-passage path')].map((path) => Array.from({ length: 101 },
+        (_, i) => path.getPointAtLength((path.getTotalLength() * i) / 100)));
+      // a passage stays outside every circle, except those around the marker it leads to
+      const outside = lines.every((points) => circles.filter(({ centre, radius }) => [points[0], points.at(-1)]
+        .every(({ x, y }) => Math.hypot(x - centre.x, y - centre.y) > radius))
+        .every(({ centre, radius }) => points.every(({ x, y }) => Math.hypot(x - centre.x, y - centre.y) > radius + 4)));
+      // two passages may run close together only near the marker they start at
+      const apart = lines.length < 2 || lines[0].slice(25).every((a) => lines[1].slice(25).every((b) => Math.hypot(a.x - b.x, a.y - b.y) > 4));
+      const labels = [...document.querySelectorAll('#plan text')];
+      const uncrossed = labels.every((label) => {
+        const box = label.getBBox();
+        return lines.every((points) => !points.some(({ x, y }) => x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height));
+      });
+      const texts = labels.map((text) => text.getBoundingClientRect());
+      const clear = texts.every((a, i) => texts.slice(i + 1)
+        .every((b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top + 2 || b.bottom <= a.top + 2));
+      const panel = document.getElementById('plan').getBoundingClientRect();
+      const inside = texts.every((box) => box.left >= panel.left && box.right <= panel.right && box.top >= panel.top && box.bottom <= panel.bottom);
+      const drawn = [...document.querySelectorAll('#plan [data-id]')].map((node) => node.dataset.id).sort().join() === nodes
+        && lines.length === passageCount;
+      const named = !/undefined|-/.test($('graph-caption').textContent + $('detail-shape').textContent.replace('one-way', ''));
+      return touching && outside && apart && uncrossed && clear && inside && drawn && named && Boolean(lock) ? ''
+        : `${id} ${index + 1}: ${JSON.stringify({ touching, outside, apart, uncrossed, clear, inside, drawn, named })}`;
+    }, {
+      id: archetype.id, index, nodes: archetype.graphs[index].graph.nodes.map((node) => node.id).sort().join(),
+      passageCount: archetype.graphs[index].graph.edges.filter((edge) => edge.mode === 'returns' || (edge.mode === 'secret' && edge.source < edge.target)).length,
+    }));
+  }
+  const badPlans = plans.filter(Boolean);
+  check('archetypes: every plan draws all nodes, circles touch at the lock, passages and labels stay clear of each other',
+    plans.length === 21 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
+  const shown = () => page.evaluate(() => [$('carousel').hidden ? 'no carousel' : $('graph-position').textContent,
+    $('graph-caption').textContent, $('detail-shape').textContent].join(' | '));
+  await page.evaluate(() => select('gate-lock'));
+  check('archetypes: a single graph has no carousel', (await shown()).startsWith('no carousel'), await shown());
+  await page.evaluate(() => select('sequence-lock'));
+  const turns = [await shown()];
+  await page.click('#graph-previous');
+  turns.push(await shown());
+  await page.click('#graph-next');
+  await page.click('#graph-next');
+  turns.push(await shown());
+  const last = 'Graph 4 of 4 | Built by P1a or P1c in failable content, starting from area A0; then P9 adds a secret passage. | One area, secret passage';
+  check('archetypes: the carousel turns both ways, and wraps around', turns.join('\n') === [
+    'Graph 1 of 4 | Built by P7a, starting from area A0. | Two areas, secret passage', last,
+    'Graph 2 of 4 | Built by P1a or P1c in failable content, starting from area A0. | One area',
+  ].join('\n'), turns.join(' // '));
+  await page.evaluate(() => select('endless-tool'));
+  await page.click('#graph-next');
+  await page.reload();
+  await page.waitForSelector('#rows tr[data-id]');
+  check('archetypes: the URL restores the shown graph',
+    (await page.textContent('#detail-name')) === 'Endless Tool' && (await shown()).startsWith('Graph 2 of 2'), await shown());
+  await page.evaluate(() => select('ambush-at-the-gate'));
+  check('archetypes: another archetype starts at its first graph, and the ambush key is marked as active',
+    (await shown()).startsWith('Graph 1 of 2') && (await page.textContent('#plan .plan-key')) === 'K1consumablestarts active',
+    `${await shown()} ${await page.textContent('#plan .plan-key')}`);
+  await page.evaluate(() => select('sequence-lock'));
+  await page.screenshot({ path: screenshotPath.replace(/\.png$/, '-archetypes.png') });
+  await page.setViewportSize({ width: 1024, height: 700 });
+  const small = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]);
+  check('archetypes: the page fits a small window', small.join() === '1024,700', small.join());
+  const cut = [];
+  for (const width of [1024, 1279, 1280, 1400]) {
+    await page.setViewportSize({ width, height: 700 });
+    if (await page.$eval('#list', (list) => list.scrollWidth > list.clientWidth)) cut.push(width);
+  }
+  check('archetypes: every column is visible from 1024 px up', !cut.length, cut.join());
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await page.screenshot({ path: screenshotPath.replace(/\.png$/, '-archetypes-small.png') });
+  await page.click('#views a[data-view="generator"]');
+  await waitForFrames(page, 12);
+  check('the generator link returns to the same graph', (await page.textContent('#status-seed')) === 'Seed 7');
+  await page.click('#views a[data-view="archetypes"]');
+  await page.waitForSelector('#rows tr[data-id]');
+  check('the archetypes link returns to the same list', (await rowNames()).startsWith('Tool assist,Gate Lock'), await rowNames());
+
+  // a failed load, on a page of its own: the browser logs the failed request as an error
+  const failing = await browser.newPage();
+  const failingErrors = [];
+  failing.on('pageerror', (error) => failingErrors.push(error.message));
+  await failing.route('**/api/archetypes', (route) => route.fulfill({ status: 500, body: 'boom' }));
+  await failing.goto(`${baseUrl}archetypes.html`);
+  await failing.waitForSelector('#error:not([hidden])');
+  check('archetypes: a failed load shows the error and no dead controls',
+    (await failing.isHidden('#browser')) && (await failing.isHidden('#search')) && (await failing.isHidden('#reset'))
+    && (await failing.isVisible('#views')) && !failingErrors.length, failingErrors.join(' | '));
+  await failing.close();
+
   check('no console errors or warnings', consoleProblems.length === 0, consoleProblems.slice(0, 3).join(' | '));
 
   await browser.close();

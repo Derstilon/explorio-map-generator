@@ -628,6 +628,7 @@ function bind() {
 }
 
 async function start() {
+  linkViews('generator');
   bind();
   await loadProductions();
   writeParams(paramsFromHash());

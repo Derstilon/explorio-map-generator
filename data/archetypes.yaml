@@ -19,7 +19,8 @@
 # details          what the archetype is about, beyond the play pattern
 # mechanics        how its lock and inputs behave
 # gate_cases       what happens with none_active, one_active, some_active (not all) and all_active inputs;
-#                  clues are not counted, and trap keys only on a NOR lock, whose inputs are all traps
+#                  clues are not counted; a trap key counts only where it is one of the choices: on a NOR lock,
+#                  whose inputs are all traps, and as the wrong one in Quick Choice and Cipher
 # differs_from     {id of a similar archetype: what sets the two apart}
 # notes            what the lock and its keys can be, and what content has to keep true
 #
@@ -1073,6 +1074,8 @@
   notes:
   - 'Lock: a floor, a bridge or a hall of panels above an area with a way out.'
   - 'Keys: fixed traps (panels, plates, ropes), never items the player carries. The clue is not an input of the gate.'
+  - 'The fail area may hold something that disarms the trap for good, as a consolation for the fall. It is not one of the
+    lock''s inputs.'
 - id: guarded-crossing
   combination:
     key_usage: REUSABLE
@@ -1341,10 +1344,26 @@
   play_pattern: Activate exactly one input under time pressure; the right one opens the lock for a while, a wrong
     one drops the player into a fail area to escape before retrying.
   unusable_reason: ''
-  productions: []
+  productions:
+  - 12a
   sheet_lp: 70
   examples:
   - pick the right rune while the floor drops away; the wrong one drops the player into the cellar to climb back
+  details: A quick pick between a right input and a wrong one, made under pressure. A wrong pick is a setback, never a loss.
+  mechanics: Neither input is used up. The right one opens the way for a while; the wrong one drops the player into a fail
+    area with a way back to try again. Past the right side, a one-way way back leads out.
+  gate_cases:
+    none_active: Shut.
+    one_active: The right one opens the way; the wrong one drops the player.
+    some_active: Two at once open nothing.
+    all_active: Two at once open nothing.
+  differs_from:
+    death-trap: There the player only has to avoid an input; here one has to be picked.
+    cipher: There a wrong pick seals the lock; here it can be tried again.
+    gambit-puzzle: There both sides are rewards; here one is right.
+  notes:
+  - 'Lock: a floor that gives way, a rising flood, a closing wall.'
+  - 'Keys: fixed inputs (runes, levers, plates) side by side.'
 - id: monster-assist
   combination:
     key_usage: REUSABLE
@@ -1408,7 +1427,8 @@
   play_pattern: Choose exactly one of several solutions; the right one opens the lock for good, a wrong one seals
     it for good.
   unusable_reason: ''
-  productions: []
+  productions:
+  - 12b
   sheet_lp: 67
   examples:
   - one solution opens, the other seals forever
@@ -1417,6 +1437,23 @@
   - cultist blood symbols on crates
   - generator codes overload
   - one true statuette among false ones
+  details: A riddle with one answer and one attempt. Where the player has to get through, a wrong answer does not end the
+    run but sends them the long way.
+  mechanics: The first use decides. The right input opens the lock for good; the wrong one seals it and opens the fail side,
+    which leads on through a secret lock at a cost.
+  gate_cases:
+    none_active: Shut.
+    one_active: The right one opens the lock; the wrong one seals it.
+    some_active: 'Cannot happen: the first use decides.'
+    all_active: 'Cannot happen: the first use decides.'
+  differs_from:
+    quick-choice: There the player can try again.
+    sequence-lock: There every real key is needed; here one answer is picked.
+    gambit-puzzle: There both sides are rewards; here one is right.
+  notes:
+  - 'Lock: a sealed door with symbols, a row of statues, a code panel.'
+  - 'Keys: dedicated single-use answers, with something that lets the player reason out the right one.'
+  - The long way has to cost something the theme makes plain.
 - id: fateful-fork
   combination:
     key_usage: CONSUMABLE

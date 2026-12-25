@@ -32,6 +32,13 @@ or [[wiki/questions/scope-and-open-questions|Scope and open questions]].
 
 ## 2026-12-25
 
+### A required 50/50 comes in two kinds
+
+Gambit stays optional. In front of the goal a choice of two is either retried (P12a, Quick Choice: the wrong pick drops
+into a fail area that returns, keys reusable) or made once (P12b, Cipher: the fail area leads on to the success area
+the long way, keys consumable). P10 turns a secret passage into a secret lock with a hidden key outside and an ordinary
+one inside; P11 puts a key that disarms a Death trap into its fail area.
+
 ### Guarded keys and trapped chests
 
 Pick your poison's consumable keys are tagged `guarded`; a key locked away later passes the tag to its new lock. A

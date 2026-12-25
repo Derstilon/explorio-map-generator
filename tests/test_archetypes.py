@@ -163,7 +163,7 @@ def test_every_generated_lock_has_an_archetype(seed):
             assert data['archetype'] in ARCHETYPE_IDS, node
 
 
-CHESTS_ONLY = {name: int(name.startswith('P1')) for name in PRODUCTIONS}
+CHESTS_ONLY = {name: int(production.number == '1') for name, production in PRODUCTIONS.items()}
 
 
 def test_export_and_frames_carry_the_archetype():
@@ -182,8 +182,10 @@ def test_export_and_frames_carry_the_archetype():
 def test_importer_seeds_the_same_combinations_and_sheet_rows_as_the_data_file(catalogue):
     from tools.import_archetype_sheet import DEFAULT_SHEET, build_entries, read_sheet
     seeded = build_entries(read_sheet(DEFAULT_SHEET))
+    # productions 12a and 12b are not in the sheet
     assert [(entry['sheet_lp'], entry['productions']) for entry in seeded] == [
-        (archetype.sheet_lp, list(archetype.productions)) for archetype in catalogue]
+        (archetype.sheet_lp, [number for number in archetype.productions if not number.startswith('12')])
+        for archetype in catalogue]
     assert {entry['name'] for entry in seeded if entry['status'] == 'named'} == {
         archetype.name for archetype in catalogue if archetype.status == 'named'}
 

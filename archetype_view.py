@@ -62,7 +62,7 @@ def build(names: list) -> nx.DiGraph | None:
 
 def production_graphs() -> dict:
     """{archetype id: its graphs}: each production's core graph, its full result when that has additions, and then
-    what a meta production (P8, P9, P9b) makes of the result.
+    what a meta production (P8 to P11) makes of the result.
 
     A graph is {productions, then, left_out, areas, shape, graph}. `productions` holds every variant that builds this same
     graph, `then` the meta production applied after it, or None, and `left_out` the additions a core graph lacks.

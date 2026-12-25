@@ -262,6 +262,9 @@ async function download(page, buttonId) {
       && marks === outlines.length && (await page.textContent('#legend')).includes('Trapped chest'),
     `${outlines.join('; ')} | svg ${marks}`);
 
+  const disarmBadge = await page.evaluate(() => badge({ type: 'key', reusability: 'REUSABLE', key_type: 'SPARE', disarms: true }));
+  check('a disarm key is not labelled as a spare input', disarmBadge === 'REUSE · DISARMS', disarmBadge);
+
   // 8. Archetype view: list, filters, sorting, detail graph, URL, and the way back to the same generator graph (not
   // seed 42, the default).
   await page.fill('#seed', '7');
@@ -283,9 +286,9 @@ async function download(page, buttonId) {
   const shapes = await groups();
   check('archetypes: the list is grouped by graph shape',
     shapes.map(([title, count]) => `${title.split(' · ')[0]}/${count}`).join()
-      === 'Two areas 3/3,One area 6/6,No graph yet 87/87', JSON.stringify(shapes.map(([title]) => title)));
+      === 'Two areas 5/5,One area 6/6,No graph yet 85/85', JSON.stringify(shapes.map(([title]) => title)));
   await page.click('#filters button[data-value="two-areas"]');
-  check('archetypes: a shape can be filtered', (await rows()).map((row) => row[0]).sort().join() === 'Death Trap,Gambit puzzle,Sequence Lock');
+  check('archetypes: a shape can be filtered', (await rows()).map((row) => row[0]).sort().join() === 'Cipher,Death Trap,Gambit puzzle,Quick Choice,Sequence Lock');
   await page.click('#filters button[data-value="two-areas"]');
   await page.check('#hide-unused');
   check('archetypes: unused combinations can be hidden',
@@ -298,7 +301,7 @@ async function download(page, buttonId) {
   const columnOrders = {
     gate: ['AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR'], key_usage: ['Reusable', 'Consumable'], open_mode: ['Permanent', 'Temporary'],
     access: ['Req/Opt', 'Failable'], base_state: ['Closed', 'Open'], status: ['named', 'proposed'],
-    production: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7a', 'P7b', 'P7c', 'unused'],
+    production: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7a', 'P7b', 'P7c', 'P12a', 'P12b', 'unused'],
   };
   const wrongColumns = [];
   for (const [index, [column, order]] of Object.entries(columnOrders).entries()) {
@@ -458,7 +461,7 @@ async function download(page, buttonId) {
   await page.reload();
   await page.waitForSelector('#rows tr[data-id]');
   check('archetypes: the URL restores filters, hidden unused ones, grouping and sorting',
-    (await rowNames()) === 'Tool assist,Gate Lock,Death Trap,Ambush at the Gate' && (await groups()).length === 0
+    (await rowNames()) === 'Tool assist,Quick Choice,Gate Lock,Death Trap,Ambush at the Gate' && (await groups()).length === 0
     && (await page.isChecked('#hide-unused')) && !(await page.isChecked('#group')), await rowNames());
   const plans = [];
   for (const [archetype, index] of generated.flatMap((entry) => entry.graphs.map((_, i) => [entry, i]))) {
@@ -477,8 +480,13 @@ async function download(page, buttonId) {
       const outside = lines.every((points) => circles.filter(({ centre, radius }) => [points[0], points.at(-1)]
         .every(({ x, y }) => Math.hypot(x - centre.x, y - centre.y) > radius))
         .every(({ centre, radius }) => points.every(({ x, y }) => Math.hypot(x - centre.x, y - centre.y) > radius + 4)));
-      // two passages may run close together only near the marker they start at
-      const apart = lines.length < 2 || lines[0].slice(25).every((a) => lines[1].slice(25).every((b) => Math.hypot(a.x - b.x, a.y - b.y) > 4));
+      // two passages may run close together only near the marker they start at, or on their way to a marker they share
+      const ends = (line) => [line[0], line.at(-1)];
+      const shared = lines.length < 2 ? []
+        : ends(lines[0]).filter((a) => ends(lines[1]).some((b) => Math.hypot(a.x - b.x, a.y - b.y) < 1));
+      const approaching = ({ x, y }) => shared.some((end) => Math.hypot(x - end.x, y - end.y) < 150);
+      const apart = lines.length < 2 || lines[0].slice(25).filter((a) => !approaching(a))
+        .every((a) => lines[1].slice(25).filter((b) => !approaching(b)).every((b) => Math.hypot(a.x - b.x, a.y - b.y) > 4));
       const labels = [...document.querySelectorAll('#plan text')];
       const uncrossed = labels.every((label) => {
         const box = label.getBBox();
@@ -569,7 +577,7 @@ async function download(page, buttonId) {
   check('the generator link returns to the same graph', (await page.textContent('#status-seed')) === 'Seed 7');
   await page.click('#views a[data-view="archetypes"]');
   await page.waitForSelector('#rows tr[data-id]');
-  check('the archetypes link returns to the same list', (await rowNames()).startsWith('Tool assist,Gate Lock'), await rowNames());
+  check('the archetypes link returns to the same list', (await rowNames()).startsWith('Tool assist,Quick Choice,Gate Lock'), await rowNames());
 
   // a failed load, on a page of its own: the browser logs the failed request as an error
   const failing = await browser.newPage();

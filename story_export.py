@@ -14,7 +14,9 @@ Edge mode `returns`: a one-way way back out of an area behind a lock, to the are
 area to the fail area beside it. Edge mode `secret`: a secret passage, present in both directions, found from the area in `found_from`.
 `returns` and `secret` edges carry `permanent`: true where the lock they lead around is temporary. The two may look alike
 in the game; a one-way way back is used once (its entrance opens, crumbles and shuts).
-A lock with `bypass`: true is the long way from a fail area (`costly`: true) to the success area; it has no archetype.
+A lock with `bypass`: true is a second way past something, the long way from a fail area (`costly`: true) or a secret
+way in; it has no archetype. A key with `disarms`: true makes a trap harmless for good: it has an `unlocks`
+edge to the trap's lock, but it is not an input of its gate and does not open it.
 Keys with `secret`: true are hidden. A lock or a key with `anchored`: true is never moved by a later production.
 `guarded`: true marks a danger around getting a key, or around a lock that holds such a key. A lock with `trapped`: true
 (a mimic, an alarm chest) sets off the trigger inside it when opened; the area inside it carries `bait`: true.

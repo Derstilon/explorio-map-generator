@@ -1,4 +1,4 @@
-"""Graph-grammar productions P1–P9 from productions.md.
+"""Graph-grammar productions: P1–P9 from productions.md, P10–P12 from the owner's later decisions.
 
 Each production matches a small pattern (an area, an area with a lock, an area
 with a key, ...) with find_isomorphisms, picks one match with the seeded RNG
@@ -31,9 +31,15 @@ in, so from outside it is no help to a player who was never there. Both are tagg
 around is temporary, so nothing left behind it is ever cut off. The two may look alike; a one-way way back is used
 once (its entrance opens, crumbles and shuts).
 
-A `bypass` lock is a way from a fail area to the success area: an ordinary key lies on the fail side and a `secret` key
-on the success side. It is an addition to the failable lock, not an archetype of its own, and the fail area in front of
-it is tagged `costly`: content has to make the long way visibly worse.
+A `bypass` lock is a second way past something, with a `secret` key on the hard side and an ordinary key on the other.
+It is an addition, not an archetype of its own. After a failed lock it leads from the fail area to the success area, and
+that fail area is tagged `costly`: content has to make the long way visibly worse. P10 puts one in place of a secret
+passage: a hidden key skips the lock from outside, an ordinary one makes the way back easy.
+
+P11 puts a key in a Death trap's fail area that `disarms` the trap: a consolation for falling.
+
+Required content gets a choice of two (P12a, P12b) only where a wrong pick cannot lose the goal: it can be retried, or
+the fail area leads on. Such a lock and its right key are `anchored`: no production moves them apart.
 
 Keys: `starts_active` marks an input that is active before the player does anything. It is set only where the
 archetype depends on it (Ambush); for any other key the starting state is left open.
@@ -90,7 +96,8 @@ ANY_AREA = area_pattern()
 SAFE_AREA = area_pattern(access_mode=not_failable)
 # A closed NOR lock (Death trap) stays put: its trap key forces the player into the fail area, from which they retry, so
 # the key, the lock and the way back belong in one area.
-MOVABLE_LOCK = area_with('lock', lock_state=LockState.CLOSED, logic_gate=lambda gate: gate != LogicGate.NOR)
+MOVABLE_LOCK = area_with('lock', lock_state=LockState.CLOSED, logic_gate=lambda gate: gate != LogicGate.NOR,
+                         anchored=lambda anchored: not anchored)
 # a trap key is not hidden behind a lock of its own: it has to be one of the choices. An anchored key stays where it
 # is: a trapped chest's clue has to be found before the chest is opened
 AREA_KEY = area_with('key', trap=lambda trap: not trap, anchored=lambda anchored: not anchored)
@@ -295,15 +302,22 @@ def add_sequence_lock(G, area, success_access, key_access) -> tuple:
     return tuple(two_outcomes(G, area, lock, ('fail', FAILABLE), ('success', success_access)))
 
 
-def add_bypass(G, fail, success):
-    """The long way from a fail area to the success area, through a lock with a key on each side."""
-    G.nodes[fail]['costly'] = True
-    lock = add_lock(G, fail, LogicGate.OR, LockState.CLOSED, OpenMode.PERMANENT, OPTIONAL)
+def add_bypass(G, outer, inner, secret_side):
+    """A second way from `outer` to `inner`, through a lock with a key on each side; the one on secret_side is hidden."""
+    lock = add_lock(G, outer, LogicGate.OR, LockState.CLOSED, OpenMode.PERMANENT, OPTIONAL)
     G.nodes[lock]['bypass'] = True
-    G.add_edge(lock, success, mode='access', weight=.5)
-    Key.add_new_key(G, R, PRIMARY, lock, fail)
-    G.nodes[Key.add_new_key(G, R, PRIMARY, lock, success)]['secret'] = True
+    G.add_edge(lock, inner, mode='access', weight=.5)
+    for side in (outer, inner):
+        key = Key.add_new_key(G, R, PRIMARY, lock, side)
+        if side == secret_side:
+            G.nodes[key]['secret'] = True
     Access.recompute_depths(G)
+
+
+def add_long_way(G, fail, success):
+    """From a fail area on to the success area, at a cost; the way back from there is the hidden one."""
+    G.nodes[fail]['costly'] = True
+    add_bypass(G, fail, success, secret_side=success)
 
 
 def sequence_lock(G, rng, match):
@@ -313,7 +327,7 @@ def sequence_lock(G, rng, match):
     access = G.nodes[area]['access_mode']
     fail, success = add_sequence_lock(G, area, access, FAILABLE)
     move(G, match['goal'], area, success)
-    add_bypass(G, fail, success)
+    add_long_way(G, fail, success)
 
 
 def optional_sequence_lock(G, rng, match):
@@ -323,6 +337,37 @@ def optional_sequence_lock(G, rng, match):
     fail, success = add_sequence_lock(G, area, FAILABLE, OPTIONAL)
     add_return(G, success, fail)
     add_return(G, fail, area)
+
+
+def add_choice_of_two(G, area, mode, usage) -> tuple:
+    """An XOR lock with the right key and a trap key, in front of a success and a fail area; the goal of the matched
+    area moves into the success area. Returns (fail, success)."""
+    access = G.nodes[area]['access_mode']
+    lock = add_lock(G, area, LogicGate.XOR, LockState.CLOSED, mode, FAILABLE)
+    G.nodes[lock]['anchored'] = True
+    G.nodes[Key.add_new_key(G, usage, PRIMARY, lock, area, OPTIONAL)]['anchored'] = True
+    add_trap_key(G, usage, lock, area, OPTIONAL)
+    success, fail = two_outcomes(G, area, lock, ('success', access), ('fail', FAILABLE))
+    return fail, success
+
+
+def quick_choice(G, rng, match):
+    """A wrong pick costs a trip through the fail area and can be tried again, so the keys are never used up."""
+    area = match['area']
+    fail, success = add_choice_of_two(G, area, OpenMode.TEMPORARY, R)
+    move(G, match['goal'], area, success)
+    add_return(G, fail, area)
+    add_return(G, success, area)  # the lock shuts again behind the player
+
+
+def cipher(G, rng, match):
+    """A wrong pick seals the lock for good, and the fail area leads on to the success area the long way."""
+    area = match['area']
+    fail, success = add_choice_of_two(G, area, OpenMode.PERMANENT, C)
+    [lock] = G.predecessors(success)
+    G.nodes[Key.add_new_key(G, R, CLUE, lock, area, OPTIONAL)]['anchored'] = True  # one attempt, so no blind pick
+    move(G, match['goal'], area, success)
+    add_long_way(G, fail, success)
 
 
 def gambit(G, rng, match):
@@ -374,6 +419,35 @@ def spare_to_passage(G, rng, match):
     add_secret_passage(G, match['area'], match['behind'], only_way_back=True)
 
 
+def passage_to_secret_lock(G, rng, match):
+    """The secret passage becomes a lock: skipping from outside takes a hidden key, coming back an ordinary one."""
+    area, behind = match['area'], match['exit']
+    # the lock being skipped stays beside the new one: moved deeper, the way out through it would end behind a lock the
+    # player who came in the secret way never opened
+    G.nodes[lock_between(G, area, behind)]['anchored'] = True
+    G.remove_edges_from([(area, behind), (behind, area)])
+    add_bypass(G, area, behind, secret_side=area)
+
+
+def lock_between(G, area, behind):
+    """The lock standing in `area` that opens to `behind`, or None."""
+    return next((lock for lock in G.predecessors(behind) if G.nodes[lock]['type'] == 'lock' and G.has_edge(area, lock)),
+                None)
+
+
+def can_become_a_secret_way_in(G, match):
+    """The passage skips a lock standing in its area, and no one-way back leaves the area behind it: with a secret way
+    in, a player who failed could walk in, take that way back and be left in the fail area."""
+    one_way_back = any(mode == 'returns' for _, _, mode in G.out_edges(match['exit'], data='mode'))
+    return lock_between(G, match['area'], match['exit']) is not None and not one_way_back
+
+
+def disarm(G, rng, match):
+    fail = match['behind']
+    key = Key.add_new_key(G, R, SPARE, match['lock'], fail)
+    G.nodes[key]['disarms'] = True
+
+
 def return_to_passage(G, rng, match):
     """A secret passage instead of the one-way back: it leads out of the area too."""
     G.remove_edge(match['behind'], match['area'])
@@ -381,13 +455,13 @@ def return_to_passage(G, rng, match):
 
 
 def complexity_pattern() -> nx.DiGraph:
-    """A lock in an area that can take one more key: fewer than 3 keys, not OR, not the entrance, and not failable
-    unless it is a NOR lock, whose keys are all traps.
+    """A lock in an area that can take one more key: not OR, not the entrance, and not failable unless it is a NOR
+    lock, whose keys are all traps.
 
-    The production also needs the lock to have a primary key (has_primary_key).
+    The production also needs the lock to have a primary key and fewer than 3 inputs (can_take_a_key).
     """
     def fits(data):
-        return (len(data['keys']) < 3 and data['logic_gate'] != LogicGate.OR
+        return (data['logic_gate'] != LogicGate.OR
                 and (data['access_mode'] != FAILABLE or data['logic_gate'] == LogicGate.NOR)
                 and data['open_mode'] != OpenMode.DUNGEON and not data.get('trapped'))
     return area_with('lock', where=fits)
@@ -412,6 +486,15 @@ def far_spare_pattern() -> nx.DiGraph:
     pattern.add_node('spare', type='key', key_type=SPARE)
     pattern.add_edge('behind', 'spare', mode='access')
     pattern.add_edge('spare', 'lock', mode='unlocks')
+    return pattern
+
+
+def death_trap_pattern() -> nx.DiGraph:
+    """A Death trap's lock and its fail area."""
+    pattern = nx.DiGraph()
+    pattern.add_node('lock', type='lock', logic_gate=LogicGate.NOR, lock_state=LockState.CLOSED)
+    pattern.add_node('behind', type='access', outcome='fail')
+    pattern.add_edge('lock', 'behind', mode='access')
     return pattern
 
 
@@ -441,7 +524,7 @@ class Production:
         """
         matches = [{pattern_node: node for node, pattern_node in match.items()}
                    for match in find_isomorphisms(G, self.pattern)]
-        matches = [match for match in matches if not G.nodes[match['area']].get('bait')]
+        matches = [match for match in matches if 'area' not in match or not G.nodes[match['area']].get('bait')]
         if self.requires:
             matches = [match for match in matches if self.requires(G, match)]
         rare = [match for match in matches if self.rare and self.rare(G, match)]
@@ -454,7 +537,13 @@ class Production:
 
 
 def no_passage_behind(G, match):
-    return not any(G.edges[match['behind'], other]['mode'] == 'secret' for other in G.successors(match['behind']))
+    behind = match['behind']
+    return (not any(G.edges[behind, other]['mode'] == 'secret' for other in G.successors(behind))
+            and not any(G.nodes[lock].get('bypass') for lock in G.predecessors(behind)))
+
+
+def not_disarmed(G, match):
+    return not any(G.nodes[key].get('disarms') for key in G.nodes[match['lock']]['keys'])
 
 
 def leads_to_fail_area(G, match):
@@ -483,6 +572,12 @@ def area_access(G, match):
 
 def has_primary_key(G, match):
     return primary_key(G, match['lock']) is not None
+
+
+def can_take_a_key(G, match):
+    """Fewer than 3 keys, not counting one that disarms the lock: that one is no input of its gate."""
+    inputs = [key for key in G.nodes[match['lock']]['keys'] if not G.nodes[key].get('disarms')]
+    return len(inputs) < 3 and has_primary_key(G, match)
 
 
 PRODUCTION_LIST = [
@@ -528,13 +623,21 @@ PRODUCTION_LIST = [
     Production('P7cd', '7c', 'filler', 'Death trap: move a secret passage entrance (not a fallback) into a new '
                'success area', SAFE_AREA_PASSAGE, death_trap,
                both(passage_may_enter(lambda G, match: FAILABLE), beside_a_key)),
+    Production('P12a', '12a', 'objective', 'Quick choice: the goal moves behind a choice of two that can be retried: a '
+               'wrong pick drops into a fail area that returns', SAFE_AREA_WITH_GOAL, quick_choice),
+    Production('P12b', '12b', 'objective', 'Cipher: the goal moves behind a choice of two made once; the fail area '
+               'leads there too, the long way', SAFE_AREA_WITH_GOAL, cipher),
     Production('P8', '8', 'meta', 'Complexity increase: one more key on a non-OR lock with fewer than 3 keys, not '
-               'failable unless its keys are traps', complexity_pattern(), complexity_increase, has_primary_key),
+               'failable unless its keys are traps', complexity_pattern(), complexity_increase, can_take_a_key),
     Production('P9', '9', 'meta', 'Failure decrease: a secret passage around a failable lock, rarely into a fail area',
                failable_passage_pattern(), failure_decrease, no_passage_behind, leads_to_fail_area),
     Production('P9c', '9', 'meta', 'Failure decrease: a secret passage replaces the tool left on the far side',
                far_spare_pattern(), spare_to_passage, no_passage_behind),
     Production('P9b', '9', 'meta', 'Failure decrease: rarely, a secret passage replaces the one-way back from a fail '
                'area', way_back_pattern(), return_to_passage, rare=leads_to_fail_area),
+    Production('P10', '10', 'meta', 'Secret way in: a secret passage becomes a secret lock, hidden key outside and an '
+               'ordinary one inside', AREA_PASSAGE, passage_to_secret_lock, can_become_a_secret_way_in),
+    Production('P11', '11', 'meta', 'Disarm: a key in a Death trap\'s fail area that disarms the trap',
+               death_trap_pattern(), disarm, not_disarmed),
 ]
 PRODUCTIONS = {production.name: production for production in PRODUCTION_LIST}

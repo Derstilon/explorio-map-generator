@@ -77,6 +77,8 @@ Details the diagrams leave open, as implemented:
 - A lock opened only by a clue takes its key usage from the clue; no production
   builds one now.
 - P8 skips the entrance lock and needs a primary key to copy its usage from.
+- P10 replaces a secret passage with a secret lock (`bypass`), not where the area behind it has a one-way back; P11 adds a disarm key to a Death trap's fail area;
+  P12a (Quick Choice) and P12b (Cipher, with a clue) put the goal behind a choice of two. P12a, P12b and P7a are `objective`.
 - P1m is the chest around a Tripwire trigger (`trapped`, with a clue; its inside is `bait`). P3's consumable keys
   are `guarded`.
 - Tool assist's spare lies behind the lock; P9c replaces it with a secret passage.

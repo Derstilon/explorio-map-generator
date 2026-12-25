@@ -27,8 +27,8 @@ BASE_STATES = ('CLOSED', 'OPEN')
 DIMENSIONS = {'key_usage': KEY_USAGES, 'gate': GATES, 'open_mode': OPEN_MODES, 'access': ACCESSES,
               'base_state': BASE_STATES}
 STATUSES = ('named', 'proposed', 'unusable')
-# Productions that create an archetype; meta productions 8 and 9 only change existing locks.
-KNOWN_PRODUCTIONS = ('1', '2', '3', '4', '5', '6', '7a', '7b', '7c')
+# Productions that create an archetype; meta productions 8 to 11 only change what exists.
+KNOWN_PRODUCTIONS = ('1', '2', '3', '4', '5', '6', '7a', '7b', '7c', '12a', '12b')
 FIELDS = ('id', 'combination', 'name', 'status', 'play_pattern', 'unusable_reason', 'productions', 'sheet_lp',
           'examples', 'details', 'mechanics', 'gate_cases', 'differs_from', 'notes')
 GATE_CASES = ('none_active', 'one_active', 'some_active', 'all_active')
@@ -55,7 +55,8 @@ FILE_HEADER = """\
 # details          what the archetype is about, beyond the play pattern
 # mechanics        how its lock and inputs behave
 # gate_cases       what happens with none_active, one_active, some_active (not all) and all_active inputs;
-#                  clues are not counted, and trap keys only on a NOR lock, whose inputs are all traps
+#                  clues are not counted; a trap key counts only where it is one of the choices: on a NOR lock,
+#                  whose inputs are all traps, and as the wrong one in Quick Choice and Cipher
 # differs_from     {id of a similar archetype: what sets the two apart}
 # notes            what the lock and its keys can be, and what content has to keep true
 #

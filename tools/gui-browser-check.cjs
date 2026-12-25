@@ -248,6 +248,20 @@ async function download(page, buttonId) {
     ringStyles[0].startsWith('rgb(0,0,0) 5px') && ringStyles[0].includes('209,31,26')
       && ringStyles[1].startsWith('rgb(0,0,0) 5px') && ringStyles[1].includes('60,138,54'), ringStyles.join('; '));
 
+  // not every seed draws a trapped chest, and a new production changes which ones do
+  for (let seed = 1; seed <= 100 && !(await page.evaluate(() => cy.nodes('[?trapped]').length)); seed += 1) {
+    await page.fill('#seed', String(seed));
+    await page.click('#generate');
+    await page.waitForFunction((n) => document.querySelector('#status-seed').textContent === `Seed ${n}`, seed, { timeout: 15000 });
+  }
+  const outlines = await page.evaluate(() => cy.nodes('[?trapped]').map((node) => `${node.style('outline-color')} ${node.style('outline-width')}`));
+  const [svgFile] = await Promise.all([page.waitForEvent('download'), page.click('#export-svg')]);
+  const marks = (require('fs').readFileSync(await svgFile.path(), 'utf8').match(/class="trapped"/g) || []).length;
+  check('trapped chests carry a red outline, on screen, in the SVG and in the legend',
+    outlines.length > 0 && outlines.every((outline) => outline.includes('209,31,26') && outline.endsWith(' 3px'))
+      && marks === outlines.length && (await page.textContent('#legend')).includes('Trapped chest'),
+    `${outlines.join('; ')} | svg ${marks}`);
+
   // 8. Archetype view: list, filters, sorting, detail graph, URL, and the way back to the same generator graph (not
   // seed 42, the default).
   await page.fill('#seed', '7');

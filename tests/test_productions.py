@@ -147,10 +147,10 @@ def test_a_trap_key_needs_another_key_in_its_area(name):
 
 
 @pytest.mark.parametrize('seed', range(60))
-def test_no_area_holds_only_trap_keys(seed):
+def test_no_area_outside_a_trapped_chest_holds_only_trap_keys(seed):
     G = generate(seed, 25, environment_biomes=False, encounter_biomes=False)
     for area, data in G.nodes(data=True):
-        if data['type'] == 'access':
+        if data['type'] == 'access' and not data.get('bait'):
             traps = [bool(G.nodes[key].get('trap')) for key in data['keys'] if G.nodes[key]['key_type'] != KeyType.CLUE]
             assert not traps or not all(traps), area
 
@@ -554,3 +554,92 @@ def test_failing_every_failable_lock_never_loses_the_goal(seed):
     G = generate(seed, 25, environment_biomes=False, encounter_biomes=False)
     [goal] = [node for node, data in G.nodes(data=True) if data.get('role') == 'goal']
     assert goal in reachable_keys_when_every_failable_lock_fails(G)
+
+
+def graph_with_tripwire():
+    G = base_graph()
+    assert PRODUCTIONS['P5'].apply(G, Random(0))
+    [trigger] = [key for key, data in G.nodes(data=True) if data.get('trap')]
+    return G, trigger
+
+
+def test_a_trapped_chest_holds_the_trigger_and_comes_with_a_clue():
+    G, trigger = graph_with_tripwire()
+    before = set(G.nodes)
+    assert PRODUCTIONS['P1m'].apply(G, Random(0))
+    [chest], keys, [inside] = new_nodes(G, before)
+    assert G.nodes[chest]['trapped'] and G.nodes[inside]['bait']
+    assert access_parent(G, trigger) == [inside] and G.nodes[trigger]['lock'] == 'L1', 'it still fires the tripwire'
+    assert sorted(G.nodes[key]['key_type'].name for key in keys) == ['CLUE', 'PRIMARY']
+    assert all(access_parent(G, key) == ['A0'] for key in keys)
+    archetypes.tag_locks(CATALOGUE, G)
+    assert G.nodes[chest]['archetype'] == 'locked-chest'
+
+
+@pytest.mark.parametrize('seed', range(20))
+def test_a_trapped_chests_clue_is_never_moved_away(seed):
+    G, _ = graph_with_tripwire()
+    assert PRODUCTIONS['P1m'].apply(G, Random(0))
+    [clue] = [node for node, data in G.nodes(data=True) if data.get('anchored')]
+    for name in ('P1c', 'P2c', 'P3c'):
+        PRODUCTIONS[name].apply(G, Random(seed))
+    assert access_parent(G, clue) == ['A0']
+    assert all(G.nodes[key]['access_mode'] == AccessMode.OPTIONAL for key in G.nodes[G.nodes[clue]['lock']]['keys'])
+
+
+def test_a_guarded_lock_keeps_its_mark_when_it_is_moved():
+    G = base_graph()
+    assert PRODUCTIONS['P1a'].apply(G, Random(0))
+    G.nodes['L1']['guarded'] = True
+    assert PRODUCTIONS['P1b'].apply(G, Random(0))
+    assert G.nodes['L1'].get('guarded') and not G.nodes['L2'].get('guarded')
+
+
+@pytest.mark.parametrize('name', sorted(PRODUCTIONS))
+def test_nothing_is_built_inside_a_trapped_chest(name):
+    G, _ = graph_with_tripwire()
+    before = set(G.nodes)
+    assert PRODUCTIONS['P1m'].apply(G, Random(0))
+    _, _, [inside] = new_nodes(G, before)
+    for seed in range(10):
+        applied = G.copy()
+        for data in (applied.nodes[node] for node in applied):
+            for field in ('keys', 'locks'):
+                if field in data:
+                    data[field] = set(data[field])
+        if PRODUCTIONS[name].apply(applied, Random(seed), allow_rare=True):
+            assert len(applied.nodes[inside]['keys']) == 1 and not applied.nodes[inside]['locks']
+
+
+def test_a_trapped_chest_takes_only_a_tripwire_trigger():
+    for name in ('P7a', 'P7c'):
+        G = base_graph()
+        assert PRODUCTIONS[name].apply(G, Random(0))
+        assert PRODUCTIONS['P1m'].apply(G, Random(0)) is False, name
+
+
+def test_a_trapped_chest_gets_no_more_keys():
+    G, _ = graph_with_tripwire()
+    assert PRODUCTIONS['P1m'].apply(G, Random(0))
+    keys = set(G.nodes['L2']['keys'])
+    while PRODUCTIONS['P8'].apply(G, Random(0)):
+        pass
+    assert G.nodes['L2']['keys'] == keys
+
+
+def test_the_guard_of_a_locked_away_key_moves_to_its_lock():
+    G = base_graph()
+    assert PRODUCTIONS['P3a'].apply(G, Random(0))
+    guarded = sorted(key for key, data in G.nodes(data=True) if data.get('guarded'))
+    assert len(guarded) == 2 and all(G.nodes[key]['reusability'] == Reusability.CONSUMABLE for key in guarded)
+    for seed in range(40):
+        before = set(G.nodes)
+        assert PRODUCTIONS['P1c'].apply(G, Random(seed))
+        [chest], _, [inside] = new_nodes(G, before)
+        moved = [key for key in G.nodes[inside]['keys'] if key in guarded]
+        assert bool(G.nodes[chest].get('guarded')) == bool(moved)
+        if moved:
+            assert not G.nodes[moved[0]].get('guarded')
+            break
+    else:
+        pytest.fail('no guarded key was ever locked away')

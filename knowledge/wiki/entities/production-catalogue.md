@@ -77,6 +77,8 @@ Details the diagrams leave open, as implemented:
 - A lock opened only by a clue takes its key usage from the clue; no production
   builds one now.
 - P8 skips the entrance lock and needs a primary key to copy its usage from.
+- P1m is the chest around a Tripwire trigger (`trapped`, with a clue; its inside is `bait`). P3's consumable keys
+  are `guarded`.
 - Tool assist's spare lies behind the lock; P9c replaces it with a secret passage.
 - P7ao is the Sequence lock of optional content, with one-way ways back instead of a way to the success area.
 - Passages are found from inside (`found_from`); passages and one-way ways back behind a temporary lock are

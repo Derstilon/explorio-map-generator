@@ -167,7 +167,7 @@ Rule of locking multiple areas[1] with a single lock[1].
 
 ### 7a - Sequence lock
 
-Rule for locking a trap area[1] and succes area[1] behind a lock that has different open conditions for each area.
+Rule for locking a fail area[1] and succes area[1] behind a lock that has different open conditions for each area.
 
 <div style='background:rgb(236,236,254)'>
 
@@ -189,7 +189,7 @@ Rule for locking two areas[1] of equal importance behind a lock[1] that will ope
 
 ### 7c - Death trap
 
-Rule for locking success area[1] and killzone area[1] behind a lock[1] that will froce player into killzone area[1] if they fail to open the lock[1]. Player can potentially escape the killzone area[1] and try again.
+Rule for locking success area[1] and fail area[1] behind a lock[1] that will froce player into fail area[1] if they fail to open the lock[1]. A one-way way back lets the player escape the fail area[1] and try again.
 
 <div style='background:rgb(236,236,254)'>
 

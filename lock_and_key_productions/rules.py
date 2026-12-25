@@ -23,8 +23,10 @@ productions.md) of the matched area, lock or key unless the production sets
 one. FAILABLE means two different things: on an area or key, content the player
 can lose access to; on a lock, that the lock itself can be failed. Only P5, P6
 and P7 build failable locks. An ordinary lock in failable content (a chest in a
-failable area) is OPTIONAL and keeps its archetype. Edge modes besides `access` and `unlocks`: `returns` (a one-way way back
-from a trap area to the area before it) and `secret` (a secret passage, added
+failable area) is OPTIONAL and keeps its archetype.
+
+Edge modes besides `access` and `unlocks`: `returns` (a one-way way back from
+the area behind a lock to the area before it) and `secret` (a secret passage, added
 in both directions).
 
 Keys: `starts_active` marks an input that is active before the player does anything. It is set only where the
@@ -236,7 +238,7 @@ def sequence_lock(G, rng, match):
     lock = add_lock(G, area, LogicGate.AND, LockState.CLOSED, OpenMode.PERMANENT, FAILABLE)
     Key.add_new_key(G, C, PRIMARY, lock, area, FAILABLE)
     add_trap_key(G, C, lock, area, FAILABLE)
-    _, success = two_outcomes(G, area, lock, ('trap', FAILABLE), ('success', access))
+    _, success = two_outcomes(G, area, lock, ('fail', FAILABLE), ('success', access))
     move(G, match['goal'], area, success)
     add_secret_passage(G, area, success)
 
@@ -256,7 +258,9 @@ def death_trap(G, rng, match):
     Key.add_new_key(G, R, PRIMARY, lock, area, OPTIONAL)
     add_trap_key(G, R, lock, area, OPTIONAL)
     Key.add_new_key(G, R, CLUE, lock, area, OPTIONAL)
-    success, _ = two_outcomes(G, area, lock, ('success', OPTIONAL), ('killzone', FAILABLE))
+    success, fail = two_outcomes(G, area, lock, ('success', OPTIONAL), ('fail', FAILABLE))
+    # failing forces the player in, so there has to be a way out to retry
+    G.add_edge(fail, area, mode='returns')
     move_passage_entrance(G, match, success)
 
 
@@ -356,16 +360,18 @@ PRODUCTION_LIST = [
                SAFE_AREA, ambush),
     Production('P4d', '4', 'filler', 'Ambush: move a secret passage entrance into a new ambush area',
                SAFE_AREA_PASSAGE, ambush, passage_may_enter(lambda G, match: OPTIONAL)),
-    Production('P5', '5', 'filler', 'Tripwire: an open failable NOR lock with a safe input and a trap input; the trapped area '
+    Production('P5', '5', 'filler', 'Tripwire: an open failable NOR lock with a safe input and a trap input; '
+               'the trapped area '
                'returns to the area before it', SAFE_AREA, tripwire),
     Production('P6', '6', 'filler', 'Tool assist: a failable temporary OR lock with a consumable key and a spare',
                SAFE_AREA, tool_assist),
-    Production('P7a', '7a', 'objective', 'Sequence lock: the goal moves behind a failable lock with a trap key, into its success '
-               'area, with a secret passage there; a trap area opens on failure', SAFE_AREA_WITH_GOAL, sequence_lock),
+    Production('P7a', '7a', 'objective', 'Sequence lock: the goal moves behind a failable lock with a trap key, '
+               'into its success '
+               'area, with a secret passage there; a fail area opens on failure', SAFE_AREA_WITH_GOAL, sequence_lock),
     Production('P7b', '7b', 'filler', 'Gambit: one failable lock in front of two equal areas, one opens for good',
                SAFE_AREA, gambit),
     Production('P7c', '7c', 'filler', 'Death trap: a failable NOR lock with a safe input, a trap input and a clue, '
-               'in front of a success area and a killzone', SAFE_AREA, death_trap),
+               'in front of a success area and a fail area that returns to the area before it', SAFE_AREA, death_trap),
     Production('P7cd', '7c', 'filler', 'Death trap: move a secret passage entrance (not a fallback) into a new '
                'success area', SAFE_AREA_PASSAGE, death_trap, passage_may_enter(lambda G, match: FAILABLE)),
     Production('P8', '8', 'meta', 'Complexity increase: one more key on a non-failable, non-OR lock with fewer than '

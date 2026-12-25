@@ -434,7 +434,7 @@ async function download(page, buttonId) {
   }
   const badPlans = plans.filter(Boolean);
   check('archetypes: every plan draws all nodes, circles touch at the lock, passages and labels stay clear of each other',
-    plans.length === 19 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
+    plans.length === 18 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
   const shown = () => page.evaluate(() => [$('carousel').hidden ? 'no carousel' : $('graph-position').textContent,
     $('graph-caption').textContent, $('detail-shape').textContent].join(' | '));
   await page.evaluate(() => select('gate-lock'));

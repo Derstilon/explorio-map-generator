@@ -58,7 +58,7 @@ const VALUE_LABELS = {
   ...Object.fromEntries(Object.entries(SHAPES).map(([shape, [name]]) => [shape, name])),
   // connections are additions, which a core graph lacks, so these are not groups
   'one-area-secret': 'One area, secret passage', 'two-areas-secret': 'Two areas, secret passage',
-  'one-area-returns': 'One area, one-way back',
+  'one-area-returns': 'One area, one-way back', 'two-areas-returns': 'Two areas, one-way back',
 };
 // What a meta production does to a graph, for the caption.
 const META_EFFECTS = { P8: 'adds a key', P9: 'adds a secret passage' };

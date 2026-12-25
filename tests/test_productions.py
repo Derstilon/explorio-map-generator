@@ -175,14 +175,22 @@ def test_a_key_added_to_a_chest_in_failable_content_can_be_lost_too():
     assert G.nodes['K2']['access_mode'] == AccessMode.FAILABLE
 
 
-@pytest.mark.parametrize('name, outcomes', [('P7a', ['success', 'trap']), ('P7b', ['choice', 'choice']),
-                                            ('P7c', ['killzone', 'success'])])
+@pytest.mark.parametrize('name, outcomes', [('P7a', ['fail', 'success']), ('P7b', ['choice', 'choice']),
+                                            ('P7c', ['fail', 'success'])])
 def test_multiple_area_locks_mark_each_outcome(name, outcomes):
     G = base_graph()
     before = set(G.nodes)
     assert PRODUCTIONS[name].apply(G, Random(0))
     _, _, areas = new_nodes(G, before)
     assert sorted(G.nodes[area]['outcome'] for area in areas) == outcomes
+
+
+def test_death_trap_has_a_way_back_from_its_fail_area():
+    G = base_graph()
+    assert PRODUCTIONS['P7c'].apply(G, Random(0))
+    returns = [(G.nodes[u].get('outcome'), v) for u, v, mode in G.edges(data='mode') if mode == 'returns']
+    assert returns == [('fail', 'A0')]
+    assert PRODUCTIONS['P9'].apply(G, Random(0)) is False, 'the way back already lets the player out'
 
 
 @pytest.mark.parametrize('name', ['P4', 'P5', 'P6', 'P7a', 'P7b', 'P7c'])

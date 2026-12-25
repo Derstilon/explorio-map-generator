@@ -44,9 +44,9 @@ front of:
 | 4 | Tripwire | NOR · OPEN · PERM · FAILABLE · keys 2 | consumable primary, optional | trap an area behind a tripwire; parent `X != FAILABLE` | LP 45 Tripwire trap (sheet P5) | – |
 | 5 | Ambush | NAND · OPEN · TEMP · OPTIONAL · keys 1 | reusable primary inside the area | area with its key inside works as an ambush | LP 73 Ambush at the Gate (sheet P4, XOR/consumable) | – |
 | 6 | Tool assist | OR · CLOSED · TEMP · FAILABLE · keys 2 | consumable primary + consumable spare | obstacle passable with a consumable tool | LP 55 Tool assist | – |
-| 7a | Sequence lock | AND · CLOSED · PERM | consumable primary, failable | one lock, a trap area and a success area | LP 5 | – |
+| 7a | Sequence lock | AND · CLOSED · PERM | consumable primary, failable | one lock, a fail area and a success area | LP 5 | – |
 | 7b | Gambit puzzle | OR · CLOSED · PERM · FAILABLE · keys 2 | consumable primary + spare | two equal areas, only one opens for good | LP 53 | – |
-| 7c | Death trap | NOR · CLOSED · TEMP · FAILABLE | reusable clue | failure drops the player into a killzone area they may escape | LP 38 | – |
+| 7c | Death trap | NOR · CLOSED · TEMP · FAILABLE | reusable clue | failure drops the player into a fail area with a way back | LP 38 | – |
 | 8 | Complexity increase | (any lock with < 3 keys, not failable) | +1 key | adds a key to an existing puzzle lock | – | – |
 | 9 | Failure decrease | – | – | adds a **secret** edge from the area before a failable lock to the area behind it | – | – |
 

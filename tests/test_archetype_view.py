@@ -84,8 +84,8 @@ def test_an_archetype_lists_every_different_graph_core_first(drawn):
         'sequence-lock': [(['P7a'], None, ['secret'], 'two-areas'), (['P7a'], None, [], 'two-areas-secret'),
                           (['P7a'], 'P9', [], 'two-areas-secret')],
         'gambit-puzzle': [(['P7b'], None, [], 'two-areas'), (['P7b'], 'P9', [], 'two-areas-secret')],
-        'death-trap': [(['P7c'], None, ['clue'], 'two-areas'), (['P7c'], None, [], 'two-areas'),
-                       (['P7c'], 'P9', [], 'two-areas-secret')],
+        'death-trap': [(['P7c'], None, ['clue', 'returns'], 'two-areas'),
+                       (['P7c'], None, [], 'two-areas-returns')],
     }
 
 

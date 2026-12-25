@@ -47,6 +47,12 @@ Secret passages, one-way ways back, clue keys and extra keys modify an archetype
 graph. A way back or around is required only where the player could otherwise get
 stuck or lose something required.
 
+### One name for the area a failed lock leads to: fail area
+
+It replaces "trap area" (P7a) and "killzone" (P7c); the outcome is `fail`. Death trap
+forces the player into its fail area, so P7c adds a one-way back to the area before
+the lock. Sequence lock only opens its fail area, so it needs none.
+
 ### Trap keys and clues
 
 - Where using a key can trigger the fail state (P5, P7a, P7c), the lock has at least

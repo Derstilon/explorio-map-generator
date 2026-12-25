@@ -1,7 +1,7 @@
 'use strict';
 
 // Circle plan of a graph with one lock, as SVG. Every area is a circle, and the lock is the point where the circle
-// of the area in front of it touches the circle of the area behind it. Of two areas behind one lock, the trap is a
+// of the area in front of it touches the circle of the area behind it. Of two areas behind one lock, the fail area is a
 // smaller circle inside the other, touching it at the lock too. Keys lie on the circle of their area. The area's own
 // marker sits across from the lock, or in the middle when the circle holds nothing but the lock.
 
@@ -42,7 +42,7 @@ function planLayout({ nodes, edges }) {
 
   const behind = reaches(lock.id);
   const inner = behind.length > 1
-    ? behind.find((area) => ['trap', 'killzone'].includes(area.outcome)) || behind.at(-1) : null;
+    ? behind.find((area) => area.outcome === 'fail') || behind.at(-1) : null;
   const radius = (area) => {
     if (behind.length > 1) return area === inner ? PLAN.inner : PLAN.outer;
     return reaches(area.id).length ? PLAN.behind : PLAN.behindEmpty;

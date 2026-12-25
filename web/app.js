@@ -314,7 +314,7 @@ function renderLegend() {
     legendItem('key', GOLD.border, 'GOAL: the dungeon key, the zone objective', GOLD.fill),
     legendItem('edge', '#7b8794', 'access: makes reachable'),
     legendItem('edge unlocks', '#b23a36', 'unlocks: key opens lock'),
-    legendItem('edge returns', '#7b8794', 'returns: one-way way back from a trap area'),
+    legendItem('edge returns', '#7b8794', 'returns: one-way way back to the area before the lock'),
     legendItem('edge secret', '#6a3d9a', 'secret: secret passage around a failable lock'),
     legendItem('edge', '#f2b705', 'added in this step'),
   ];

@@ -10,8 +10,12 @@ Export schema `explorio.story-graph.v1`:
 }
 Edge mode `access`: the source makes the target reachable (a physical
 connection). Edge mode `unlocks`: the key opens the lock (logic only).
-Edge mode `returns`: a one-way way back from the area behind a lock to the area before
-it. Edge mode `secret`: a secret passage, present in both directions.
+Edge mode `returns`: a one-way way back out of an area behind a lock, to the area before the lock or from a success
+area to the fail area beside it. Edge mode `secret`: a secret passage, present in both directions, found from the area in `found_from`.
+`returns` and `secret` edges carry `permanent`: true where the lock they lead around is temporary. The two may look alike
+in the game; a one-way way back is used once (its entrance opens, crumbles and shuts).
+A lock with `bypass`: true is the long way from a fail area (`costly`: true) to the success area; it has no archetype.
+Keys with `secret`: true are hidden.
 Areas and keys carry `access_mode` like locks. Areas behind a lock that opens
 several areas carry `outcome`: `success`, `fail` or `choice`.
 Keys that are active before the player does anything carry `starts_active`: true.
@@ -29,6 +33,7 @@ from main import ARCHETYPES, PRODUCTIONS, generate
 
 SCHEMA = 'explorio.story-graph.v1'
 HIDDEN_ATTRIBUTES = {'image', 'label'}
+EDGE_ATTRIBUTES = ('mode', 'permanent', 'found_from')
 
 
 def plain(value):
@@ -44,7 +49,8 @@ def plain(value):
 def graph_to_json(G: nx.DiGraph) -> dict:
     nodes = [{'id': node, **{key: plain(value) for key, value in sorted(data.items()) if key not in HIDDEN_ATTRIBUTES}}
              for node, data in G.nodes(data=True)]
-    edges = [{'source': u, 'target': v, 'mode': data['mode']} for u, v, data in G.edges(data=True)]
+    edges = [{'source': u, 'target': v, **{key: data[key] for key in EDGE_ATTRIBUTES if key in data}}
+             for u, v, data in G.edges(data=True)]
     return {'nodes': nodes, 'edges': edges}
 
 

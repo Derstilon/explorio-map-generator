@@ -245,7 +245,7 @@ def lock_archetype(catalogue: Catalogue, G: nx.DiGraph, lock: str) -> Archetype 
 def tag_locks(catalogue: Catalogue, G: nx.DiGraph):
     """Set `archetype` (the id) on every lock in the matrix; warn when a lock newly gets an unusable archetype."""
     for lock, data in G.nodes(data=True):
-        if data['type'] != 'lock':
+        if data['type'] != 'lock' or data.get('bypass'):
             continue
         archetype = lock_archetype(catalogue, G, lock)
         if archetype is None:

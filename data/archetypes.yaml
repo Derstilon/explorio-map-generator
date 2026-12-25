@@ -242,7 +242,8 @@
   details: 'A lock that judges what it is given. Every real key opens the way to the reward; a false one opens another way
     instead. The name refers to the steps of the ritual: the story graph models no order between the keys.'
   mechanics: Real keys are spent into the lock. A false key (the trap) is spent too and opens the fail side, after which
-    the success side stays shut.
+    this lock stays shut. Where the player has to get through, the fail side leads on to the success side through a secret
+    lock, at a cost; elsewhere the reward is lost.
   gate_cases:
     none_active: Shut. False keys are not counted by the gate.
     one_active: With a single real key the success side opens. With more, the lock waits for the rest.
@@ -255,6 +256,8 @@
   notes:
   - 'Lock: an altar, a furnace, an offering bowl, anything that accepts an item and cannot give it back.'
   - 'Keys: dedicated items, and a look-alike as the trap. The player needs a way to tell them apart before spending one.'
+  - 'The long way through the fail side has to cost something the theme makes plain (a worse guardian, a flooded crypt),
+    so that it still reads as a failure.'
 - id: burning-bridges
   combination:
     key_usage: CONSUMABLE
@@ -627,8 +630,8 @@
     base_state: CLOSED
   name: Tool assist
   status: named
-  play_pattern: Use any one consumable tool (primary or spare) to pass the hazard for a while; running out midway
-    sends the player back, and the spent tool is gone.
+  play_pattern: Use a consumable tool to pass the hazard for a while, with the tool for the way back on the far side; running
+    out midway sends the player back, and the spent tool is gone.
   unusable_reason: ''
   productions:
   - '6'
@@ -647,7 +650,7 @@
   gate_cases:
     none_active: The hazard cannot be passed.
     one_active: Passable for a while.
-    some_active: A second tool is another attempt, or the way back.
+    some_active: With the tool from the far side in hand, the way back or another pass.
     all_active: Nothing is left in reserve.
   differs_from:
     endless-tool: Its tool is reusable, so failing only costs a detour.
@@ -655,7 +658,8 @@
     weather-the-hazard: That path starts safe and turns hazardous; this hazard is there from the start.
   notes:
   - 'Lock: a hazard that cannot be switched off: a chasm, a gas, a watched field.'
-  - 'Keys: a potion, a scroll, a wand charge. Getting back through needs one too.'
+  - 'Keys: a potion, a scroll, a wand charge. One lies in front; another on the far side is the way back, unless a secret
+    passage found from there stands in for it.'
 - id: weather-the-hazard
   combination:
     key_usage: CONSUMABLE

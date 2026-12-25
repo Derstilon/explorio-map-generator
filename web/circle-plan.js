@@ -3,10 +3,11 @@
 // Circle plan of a graph with one lock, as SVG. Every area is a circle, and the lock is the point where the circle
 // of the area in front of it touches the circle of the area behind it. Of two areas behind one lock, the fail area is a
 // smaller circle inside the other, touching it at the lock too. Keys lie on the circle of their area. The area's own
-// marker sits across from the lock, or in the middle when the circle holds nothing but the lock.
+// marker sits across from the lock, or in the middle when the circle holds nothing but the lock. A bypass lock is drawn
+// like a passage, from the area it stands in to the area it opens.
 
 const PLAN = {
-  front: 110, behind: 90, behindEmpty: 64, outer: 110, inner: 58, // circle radii
+  front: 110, behind: 90, behindEmpty: 64, outer: 110, outerWide: 150, inner: 58, // circle radii
   area: 25, lock: 20, key: 11, clueHole: 4, trapCore: 7, // marker sizes
   lineHeight: 16,
 };
@@ -22,14 +23,14 @@ const along = (from, angle, distance) => ({ x: from.x + distance * Math.cos(angl
 
 // Circles and marker positions, with the lock at the origin.
 function planLayout({ nodes, edges }) {
-  const lock = nodes.find((node) => node.type === 'lock');
+  const lock = nodes.find((node) => node.type === 'lock' && !node.bypass);
   const reaches = (source) => edges.filter((edge) => edge.mode === 'access' && edge.source === source)
     .map((edge) => nodes.find((node) => node.id === edge.target));
   const front = nodes.find((node) => node.type === 'access' && reaches(node.id).includes(lock));
 
   // Everything else on a circle alternates between its two sides, evenly spread between the lock and the area marker.
   function circle(area, centre, radius, firstSide, markerInMiddle = false) {
-    const items = reaches(area.id).filter((node) => node !== lock);
+    const items = reaches(area.id).filter((node) => node.type !== 'lock');
     const toLock = Math.atan2(-centre.y, -centre.x);
     const keys = items.map((node, index) => {
       const onSide = Math.ceil((items.length - (index % 2)) / 2);
@@ -44,7 +45,8 @@ function planLayout({ nodes, edges }) {
   const inner = behind.length > 1
     ? behind.find((area) => area.outcome === 'fail') || behind.at(-1) : null;
   const radius = (area) => {
-    if (behind.length > 1) return area === inner ? PLAN.inner : PLAN.outer;
+    // a key on the inner circle needs room above it for its label
+    if (behind.length > 1) return area === inner ? PLAN.inner : reaches(inner.id).length ? PLAN.outerWide : PLAN.outer;
     return reaches(area.id).length ? PLAN.behind : PLAN.behindEmpty;
   };
   return {
@@ -97,25 +99,55 @@ function areaMarker({ area, marker, centre }, hasPassage = false) {
   return group;
 }
 
-// A way back or a secret passage: a curve under the circles, from marker to marker. It leaves and enters a marker on
+const PASSAGE_NAMES = { returns: 'one-way back', secret: 'secret passage', bypass: 'secret lock' };
+
+// A way back, a secret passage or a bypass lock: a curve under the circles, from marker to marker. It leaves and enters a marker on
 // the circle away from that circle, so the arrowhead points at the marker and stays clear of the line. `depth` is how far
-// down it is pulled; the text goes under the lowest passage and above any other.
-function passage(mode, from, to, depth, lowest) {
-  const attach = ({ marker, centre }) => {
-    const angle = Math.PI / 2 + 0.45 * Math.sign(centre.x - marker.x);
+// down it is pulled.
+function passage(mode, from, to, depth, crowded, id) {
+  // A marker in the middle of its circle has no inner side: a curve leaves it straight down, or, where several end
+  // there, towards its other end.
+  const attach = ({ area, marker, centre }, other) => {
+    const side = Math.sign(centre.x - marker.x) || (crowded.has(area.id) ? Math.sign(marker.x - other.marker.x) : 0);
+    const angle = Math.PI / 2 + 0.45 * side;
     return { end: along(marker, angle, PLAN.area + 3), control: along(marker, angle, depth) };
   };
-  const [start, end] = [attach(from), attach(to)];
-  const group = svgElement('g', { class: `plan-passage ${mode}` });
+  const [start, end] = [attach(from, to), attach(to, from)];
+  const group = svgElement('g', { class: `plan-passage ${mode}`, ...(id ? { 'data-id': id } : {}) });
   const points = [start.end, start.control, end.control, end.end].map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`);
   const path = svgElement('path', {
     d: `M${points[0]} C${points[1]} ${points[2]} ${points[3]}`, 'marker-end': `url(#plan-${mode})`,
-    ...(mode === 'secret' ? { 'marker-start': `url(#plan-${mode})` } : {}),
+    ...(mode === 'returns' ? {} : { 'marker-start': `url(#plan-${mode})` }),
   });
-  const middle = path.getPointAtLength(path.getTotalLength() / 2);
-  group.append(path, svgElement('text', { x: middle.x, y: middle.y + (lowest ? 22 : -14), 'text-anchor': 'middle', class: 'minor' },
-    mode === 'secret' ? 'secret passage' : 'one-way back'));
+  group.append(path, svgElement('text', { 'text-anchor': 'middle', class: 'minor' }, PASSAGE_NAMES[mode]));
   return group;
+}
+
+// Put each passage's text next to its curve, where it crosses no passage and no other text. It has to be drawn already,
+// as that is when a text has a size.
+function placePassageTexts(content) {
+  const paths = [...content.querySelectorAll('.plan-passage path')];
+  const points = (path) => Array.from({ length: 101 }, (_, i) => path.getPointAtLength((path.getTotalLength() * i) / 100));
+  const lines = paths.map(points);
+  const placed = [...content.querySelectorAll('text')].filter((text) => !text.closest('.plan-passage'));
+  const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  paths.forEach((path, index) => {
+    const text = path.nextSibling;
+    // below or above the curve from its lowest points up, then beside it
+    const low = [...lines[index]].sort((a, b) => b.y - a.y);
+    const beside = text.getBBox().width / 2 + 8;
+    const spots = [...low.flatMap(({ x, y }) => [{ x, y: y + 20 }, { x, y: y - 10 }]),
+      ...low.flatMap(({ x, y }) => [{ x: x + beside, y: y + 5 }, { x: x - beside, y: y + 5 }])];
+    spots.some(({ x, y }) => {
+      text.setAttribute('x', x);
+      text.setAttribute('y', y);
+      const box = text.getBBox();
+      return !lines.some((line) => line.some((point) => point.x > box.x - 2 && point.x < box.x + box.width + 2
+        && point.y > box.y - 2 && point.y < box.y + box.height + 2))
+        && !placed.some((other) => overlaps(box, other.getBBox()));
+    });
+    placed.push(text);
+  });
 }
 
 /**
@@ -125,7 +157,7 @@ function drawCirclePlan(svg, graph, { lockLabels, keyLabels }) {
   const layout = planLayout(graph);
   const circles = [layout.front, ...layout.behind];
   const defs = svgElement('defs');
-  for (const mode of ['returns', 'secret']) {
+  for (const mode of Object.keys(PASSAGE_NAMES)) {
     const marker = svgElement('marker', {
       id: `plan-${mode}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 5, markerHeight: 5, orient: 'auto-start-reverse', class: mode,
     });
@@ -139,11 +171,16 @@ function drawCirclePlan(svg, graph, { lockLabels, keyLabels }) {
   const byArea = Object.fromEntries(circles.map((circle) => [circle.area.id, circle]));
   // a secret passage is stored in both directions; draw it once
   const span = (edge) => Math.abs(byArea[edge.source].marker.x - byArea[edge.target].marker.x);
-  const passages = graph.edges.filter((edge) => edge.mode === 'returns' || (edge.mode === 'secret' && edge.source < edge.target))
-    .sort((a, b) => span(a) - span(b));
+  const into = (lock, from) => graph.edges.find((edge) => edge.mode === 'access' && (from ? edge.source : edge.target) === lock);
+  const bypasses = graph.nodes.filter((node) => node.bypass)
+    .map(({ id }) => ({ mode: 'bypass', id, source: into(id, false).source, target: into(id, true).target }));
+  const passages = [...graph.edges.filter((edge) => edge.mode === 'returns' || (edge.mode === 'secret' && edge.source < edge.target)),
+    ...bypasses].sort((a, b) => span(a) - span(b));
+  const ends = passages.flatMap((edge) => [edge.source, edge.target]);
+  const crowded = new Set(ends.filter((id, index) => ends.indexOf(id) !== index));
   // the longer one runs below the shorter one
   passages.forEach((edge, index) => content.append(passage(edge.mode, byArea[edge.source], byArea[edge.target], 290 + 90 * index,
-    index === passages.length - 1)));
+    crowded, edge.id)));
   for (const circle of circles) {
     const hasPassage = passages.some((edge) => [edge.source, edge.target].includes(circle.area.id));
     content.append(areaMarker(circle, hasPassage), ...circle.keys.map((key) => keyMarker(key, keyLabels(key.node))));
@@ -154,6 +191,7 @@ function drawCirclePlan(svg, graph, { lockLabels, keyLabels }) {
   content.append(lock);
 
   svg.replaceChildren(defs, content);
+  placePassageTexts(content);
   const box = content.getBBox();
   const pad = 10;
   svg.setAttribute('viewBox', `${box.x - pad} ${box.y - pad} ${box.width + 2 * pad} ${box.height + 2 * pad}`);

@@ -32,7 +32,7 @@ const EDGE_HEADINGS = {
 const TOOLTIP_FIELDS = [
   ['role', 'Role'], ['type', 'Type'], ['created_by', 'Created by'], ['depth', 'Depth'],
   ['logic_gate', 'Logic gate'], ['lock_state', 'Base state'], ['open_mode', 'Open mode'], ['access_mode', 'Access'],
-  ['reusability', 'Key usage'], ['key_type', 'Key type'], ['starts_active', 'Starts active'], ['trap', 'Trap'], ['lock', 'Opens lock'], ['keys', 'Keys'], ['locks', 'Locks'],
+  ['reusability', 'Key usage'], ['key_type', 'Key type'], ['starts_active', 'Starts active'], ['trap', 'Trap'], ['secret', 'Secret'], ['bypass', 'Bypass'], ['costly', 'Costly way on'], ['lock', 'Opens lock'], ['keys', 'Keys'], ['locks', 'Locks'],
   ['outcome', 'Outcome'], ['env_biome', 'Environment biome'], ['enc_biome', 'Encounter biomes'], ['archetype', 'Archetype'], ['flavour', 'Flavour'],
   ['complexity', 'Complexity'],
 ];
@@ -277,7 +277,9 @@ function showFrame(index, { fit = false } = {}) {
     });
   }
   if (highlight && $('show-removed').checked) {
+    const present = new Set(frame.graph.nodes.map((node) => node.id));
     for (const [source, target, mode] of frame.removed_edges) {
+      if (!present.has(source) || !present.has(target)) continue; // the step removed the node too
       elements.push({ group: 'edges', data: { id: `removed:${source}->${target}:${mode}`, source, target, mode, removed: true }, classes: 'removed' });
     }
   }
@@ -330,7 +332,7 @@ function renderLegend() {
     legendItem('key', GOLD.border, 'GOAL: the dungeon key, the zone objective', GOLD.fill),
     legendItem('edge', '#7b8794', 'access: makes reachable'),
     legendItem('edge unlocks', '#b23a36', 'unlocks: key opens lock'),
-    legendItem('edge returns', '#7b8794', 'returns: one-way way back to the area before the lock'),
+    legendItem('edge returns', '#7b8794', 'returns: one-way way back'),
     legendItem('edge secret', '#6a3d9a', 'secret: secret passage around a failable lock'),
     legendItem('edge', '#f2b705', 'added in this step'),
   ];

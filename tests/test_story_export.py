@@ -1,8 +1,9 @@
 import json
 
+import networkx as nx
 import pytest
 
-from story_export import SCHEMA, derive
+from story_export import SCHEMA, derive, graph_to_json
 
 
 def test_frames_cover_seed_each_production_and_biome_passes():
@@ -62,3 +63,16 @@ def test_export_marks_the_entrance_as_start_and_the_dungeon_key_as_goal():
     assert roles == {'L0': 'start', 'K0': 'goal'}
     goal = next(node for node in nodes if node['id'] == 'K0')
     assert goal['reusability'] == 'DUNGEON' and goal['lock'] == 'L0'
+
+
+def test_edges_carry_what_the_schema_says_about_ways_back():
+    G = nx.DiGraph()
+    G.add_edge('L1', 'A1', mode='access')
+    G.add_edge('A1', 'A0', mode='returns', permanent=True)
+    G.add_edge('A0', 'A1', mode='secret', found_from='A1', permanent=True, fallback=True, entrance=True)
+
+    assert graph_to_json(G)['edges'] == [
+        {'source': 'L1', 'target': 'A1', 'mode': 'access'},
+        {'source': 'A1', 'target': 'A0', 'mode': 'returns', 'permanent': True},
+        {'source': 'A0', 'target': 'A1', 'mode': 'secret', 'permanent': True, 'found_from': 'A1'},
+    ]

@@ -104,7 +104,7 @@
   status: implemented
   play_pattern: Getting a key is dangerous.
   only_for: 'consumable keys of Pick your poison and Ambush, and the key on the long way from a fail area'
-  productions: [P3a, P3b, P3c, P3d, P4, P4d, P7a, P12b]
+  productions: [P3a, P3b, P3c, P3d, P4, P4d, P7a, P12b, P14]
   archetypes: [pick-your-poison, ambush-at-the-gate, side-lock]
   notes:
   - Keys of any other archetype could be guarded too.
@@ -143,6 +143,37 @@
   only_for: 'closed NOR locks with a fail area that nothing disarms yet'
   productions: [P11]
   archetypes: [death-trap]
+
+- id: two-lock-bypass
+  name: Two-lock bypass
+  group: extend
+  status: implemented
+  play_pattern: A risky way leads past two locks in a row.
+  only_for: 'two closed locks, one behind the other, that cannot be failed and are not trapped'
+  productions: [P14]
+  archetypes: [locked-chest, gate-lock, pick-your-poison]
+
+- id: return-shortcut
+  name: Return shortcut
+  group: extend
+  status: implemented
+  play_pattern: A key behind a lock opens a shorter way back that stays open.
+  only_for: 'locks costly to pass again (temporary, a consumable key or a key from another area), not fail areas'
+  productions: [P15]
+  archetypes: [locked-chest, gate-lock, pick-your-poison, ambush-at-the-gate, sequence-lock, tool-assist, gambit-puzzle,
+               death-trap, quick-choice]
+
+- id: far-end-drop
+  name: Far-end drop
+  group: extend
+  status: implemented
+  play_pattern: A way opened from a deep area leads back to an early hub.
+  only_for: 'areas at least three locks past a hub; one way only where the player can get down again'
+  productions: [P16]
+  archetypes: [locked-chest, gate-lock, pick-your-poison, ambush-at-the-gate, tripwire-trap, sequence-lock,
+               tool-assist, gambit-puzzle, death-trap, quick-choice]
+  notes:
+  - The seed picks between a one-way drop and a way that stays open both ways.
 
 - id: borrowed-key
   name: Borrowed key
@@ -186,6 +217,6 @@
   status: implemented
   play_pattern: A danger is put around an existing lock, which then stays where it is.
   only_for: 'closed locks fixed in place, such as a door, a chest or a mechanism'
-  productions: [P7a, P12b]
+  productions: [P7a, P12b, P14]
   archetypes: [side-lock]
   candidates: [alarm, sentry-watch, minefield]

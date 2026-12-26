@@ -167,7 +167,7 @@ async function download(page, buttonId) {
 
   // 6b. All productions: varied archetypes and the returns and secret edges, on the canvas and in the SVG.
   await page.goto('about:blank');
-  await page.goto(`${baseUrl}#seed=3&steps=30`);
+  await page.goto(`${baseUrl}#seed=1&steps=30`);
   await waitForFrames(page, 33);
   const mixed = await page.evaluate(() => ({
     archetypes: new Set(cy.nodes('[type="lock"]').map((node) => node.data('archetype')).filter(Boolean)).size,
@@ -522,7 +522,7 @@ async function download(page, buttonId) {
   }
   const badPlans = plans.filter(Boolean);
   check('archetypes: every plan draws all nodes, circles touch at the lock, passages and labels stay clear of each other',
-    plans.length === 29 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
+    plans.length === 38 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
   const lone = await page.evaluate(() => {
     // one direction of a passage, with nothing leading back: the plan has no way to draw it
     const { graph } = view.archetypes.find((entry) => entry.id === 'tool-assist').graphs[1];
@@ -539,8 +539,8 @@ async function download(page, buttonId) {
     lone.startsWith('No way to draw the one-way secret passage'), lone);
   const shown = () => page.evaluate(() => [$('carousel').hidden ? 'no carousel' : $('graph-position').textContent,
     $('graph-caption').textContent, $('detail-shape').textContent].join(' | '));
-  await page.evaluate(() => select('gate-lock'));
-  check('archetypes: a single graph has no carousel', (await shown()).startsWith('no carousel'), await shown());
+  await page.evaluate(() => select('pull-a-pin'));
+  check('archetypes: an archetype without a graph has no carousel', (await shown()).startsWith('no carousel'), await shown());
   await page.evaluate(() => select('sequence-lock'));
   const turns = [await shown()];
   await page.click('#graph-previous');
@@ -549,10 +549,10 @@ async function download(page, buttonId) {
   await page.click('#graph-next');
   turns.push(await shown());
   check('archetypes: the carousel starts at the core graph, turns both ways and wraps around', turns.join('\n') === [
-    'Graph 1 of 5 | The core of what P7a builds from area A0, without the side lock. The side lock is there because'
+    'Graph 1 of 6 | The core of what P7a builds from area A0, without the side lock. The side lock is there because'
       + ' the goal lies behind the lock: who fails takes the long way. | Two areas',
-    'Graph 5 of 5 | Built by P7ao, starting from area A0; then P9 adds a secret way in beside the one-way back (rare). | Two areas, one-way back and secret passage',
-    'Graph 2 of 5 | Built by P7a, starting from area A0. | Two areas, side lock',
+    'Graph 6 of 6 | Built by P7ao, starting from area A0; then P15 adds a side lock as a shortcut, with its key behind the lock. | Two areas, side lock and one-way back',
+    'Graph 2 of 6 | Built by P7a, starting from area A0. | Two areas, side lock',
   ].join('\n'), turns.join(' // '));
   await page.evaluate(() => select('death-trap'));
   await page.click('#graph-next');
@@ -570,10 +570,10 @@ async function download(page, buttonId) {
   await page.reload();
   await page.waitForSelector('#rows tr[data-id]');
   check('archetypes: the URL restores the shown graph',
-    (await page.textContent('#detail-name')) === 'Tool assist' && (await shown()).startsWith('Graph 2 of 2'), await shown());
+    (await page.textContent('#detail-name')) === 'Tool assist' && (await shown()).startsWith('Graph 2 of 3'), await shown());
   await page.evaluate(() => select('ambush-at-the-gate'));
   check('archetypes: another archetype starts at its first graph, and shows the ambush key',
-    (await shown()).startsWith('Graph 1 of 2') && (await page.textContent('#plan .plan-key')) === 'K1consumable' && Boolean(await page.$('#plan .plan-key .guard')),
+    (await shown()).startsWith('Graph 1 of 3') && (await page.textContent('#plan .plan-key')) === 'K1consumable' && Boolean(await page.$('#plan .plan-key .guard')),
     `${await shown()} ${await page.textContent('#plan .plan-key')}`);
   await page.evaluate(() => select('sequence-lock'));
   await page.screenshot({ path: screenshotPath.replace(/\.png$/, '-archetypes.png') });
@@ -599,12 +599,12 @@ async function download(page, buttonId) {
   await page.waitForSelector('#detail-complexities button');
   const chest = await page.$$eval('#detail-complexities dd', (terms) => terms.map((term) => term.textContent));
   check('archetypes: the detail names what it is applied as and can receive', chest.join(' / ')
-    === 'New way, Lock moved deeper, Key locked away, Trapped container / Lock moved deeper, Key locked away, One more key, Added clue, Spent key',
+    === 'New way, Lock moved deeper, Key locked away, Trapped container / Lock moved deeper, Key locked away, One more key, Added clue, Spent key, Two-lock bypass, Return shortcut, Far-end drop',
     chest.join(' / '));
   await page.click('#detail-complexities button:text("One more key")');
   check('complexities: a link from an archetype selects it in its list, without the filters',
     (await page.textContent('#complexity-name')) === 'One more key' && (await page.isHidden('#browser'))
-    && (await page.isHidden('#filters')) && (await page.$$('#complexity-rows tr[data-id]')).length === 20);
+    && (await page.isHidden('#filters')) && (await page.$$('#complexity-rows tr[data-id]')).length === 23);
   await page.click('#complexity-rows tr[data-id="shared-supply"]');
   const onlyFor = await page.textContent('#complexity-only-for');
   await page.click('#complexity-rows tr[data-id="new-way"]');

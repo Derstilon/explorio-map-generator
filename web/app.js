@@ -32,7 +32,7 @@ const EDGE_HEADINGS = {
 const TOOLTIP_FIELDS = [
   ['role', 'Role'], ['type', 'Type'], ['created_by', 'Created by'], ['depth', 'Depth'],
   ['logic_gate', 'Logic gate'], ['lock_state', 'Base state'], ['open_mode', 'Open mode'], ['access_mode', 'Access'],
-  ['reusability', 'Key usage'], ['key_type', 'Key type'], ['trap', 'Trap'], ['guarded', 'Guarded'], ['trapped', 'Trapped'], ['bait', 'Dead end'], ['bypass', 'Bypass'], ['intent', 'Intent'], ['skippable', 'Can be skipped'], ['costly', 'Costly way on'], ['disarms', 'Disarms the trap'], ['lock', 'Opens lock'], ['keys', 'Keys'], ['locks', 'Locks'],
+  ['reusability', 'Key usage'], ['key_type', 'Key type'], ['trap', 'Trap'], ['guarded', 'Guarded'], ['trapped', 'Trapped'], ['bait', 'Dead end'], ['bypass', 'Bypass'], ['one_way', 'One way'], ['intent', 'Intent'], ['skip', 'Skip'], ['skippable', 'Can be skipped'], ['costly', 'Costly way on'], ['disarms', 'Disarms the trap'], ['lock', 'Opens lock'], ['keys', 'Keys'], ['locks', 'Locks'],
   ['outcome', 'Outcome'], ['env_biome', 'Environment biome'], ['enc_biome', 'Encounter biomes'], ['archetype', 'Archetype'], ['flavour', 'Flavour'],
   ['complexity', 'Complexity'],
 ];
@@ -394,6 +394,10 @@ function showTooltip(event) {
       // the outside of a passage is its end away from the area it is found from
       const outside = data.found_from === data.source ? data.target : data.source;
       addRow('Secret from', data.secret_from === 'both' ? 'both sides' : outside);
+    }
+    if (data.intent) {
+      addRow('Intent', data.intent);
+      addRow('Skip', data.skip);
     }
     if (data.removed) addRow('Change', 'removed in this step');
   }

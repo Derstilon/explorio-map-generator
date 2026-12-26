@@ -48,7 +48,7 @@ def test_the_longer_descriptions_reach_the_view(listed):
 def test_each_graph_shows_a_lock_with_the_archetypes_combination(drawn):
     for id, entry in all_graphs(drawn):
         combination = drawn[id]['combination']
-        locks = [node for node in entry['graph']['nodes'] if node['type'] == 'lock']
+        locks = [node for node in entry['graph']['nodes'] if node['type'] == 'lock' and not node.get('bypass')]
         assert len(locks) == 1, id
         access = 'FAILABLE' if locks[0]['access_mode'] == 'FAILABLE' else 'REQUIRED_OR_OPTIONAL'
         assert (locks[0]['logic_gate'], locks[0]['open_mode'], access, locks[0]['lock_state']) == tuple(
@@ -90,9 +90,12 @@ def test_an_archetype_lists_every_different_graph_core_first(drawn):
         'ambush-at-the-gate': [(['P4'], None, [], 'one-area'), (['P4'], 'P8', [], 'one-area')],
         'tripwire-trap': [(['P5'], None, [], 'one-area-returns'),
                           (['P5'], 'P8', [], 'one-area-returns')],
-        'tool-assist': [(['P6'], None, [], 'one-area'), (['P6'], 'P9', [], 'one-area-secret')],
-        'sequence-lock': [(['P7a'], None, ['secret'], 'two-areas'), (['P7a'], None, [], 'two-areas-secret'),
-                          (['P7a'], 'P9', [], 'two-areas-secret')],
+        'tool-assist': [(['P6'], None, [], 'one-area'), (['P6'], 'P9', [], 'one-area-secret'),
+                        (['P6'], 'P9c', [], 'one-area-secret')],
+        'sequence-lock': [(['P7a'], None, ['bypass'], 'two-areas'), (['P7a'], None, [], 'two-areas-bypass'),
+                          (['P7ao'], None, [], 'two-areas-returns'), (['P7a'], 'P9', [], 'two-areas-bypass-secret'),
+                          (['P7ao'], 'P9', [], 'two-areas-returns-secret'),
+                          (['P7ao'], 'P9b', [], 'two-areas-returns-secret')],
         'gambit-puzzle': [(['P7b'], None, [], 'two-areas'), (['P7b'], 'P9', [], 'two-areas-secret')],
         'death-trap': [(['P7c'], None, ['clue'], 'two-areas-returns'),
                        (['P7c'], None, [], 'two-areas-returns'),
@@ -104,8 +107,11 @@ def test_a_core_graph_has_no_additions_but_keeps_a_way_back(drawn):
     for id, archetype in drawn.items():
         core = archetype['graphs'][0]['graph']
         ways_back = {'returns'} if id in ('tripwire-trap', 'death-trap') else set()
+        # sequence-lock's first core graph is the objective one, which has no way back
         assert {edge['mode'] for edge in core['edges']} == {'access', 'unlocks'} | ways_back, id
-        assert not any(node.get('key_type') == 'CLUE' for node in core['nodes']), id
+        assert not any(node.get('key_type') == 'CLUE' or node.get('bypass') or node.get('secret') for node in core['nodes']), id
+        assert all(node['lock'] in {lock['id'] for lock in core['nodes'] if lock['type'] == 'lock'}
+                   for node in core['nodes'] if node['type'] == 'key'), id
 
 
 def test_created_by_names_the_productions_that_add_the_lock(listed):

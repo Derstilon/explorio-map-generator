@@ -159,7 +159,7 @@ ARCHETYPE_IDS = set(archetypes.load().by_id)
 def test_every_generated_lock_has_an_archetype(seed):
     G = generate(seed, 25)
     for node, data in G.nodes(data=True):
-        if data['type'] == 'lock' and data.get('role') != 'start':
+        if data['type'] == 'lock' and data.get('role') != 'start' and not data.get('bypass'):
             assert data['archetype'] in ARCHETYPE_IDS, node
 
 

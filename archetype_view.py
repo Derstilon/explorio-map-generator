@@ -1,8 +1,8 @@
 """Archetypes for the GUI's archetype view: each matrix cell with the productions creating it and the graphs they build.
 
 Which productions create an archetype is found by running them on the seed graph, not read from the data file's
-`productions` field. Secret passages and clues are additions to an archetype, not part of what it is, so its core graph
-leaves them out. A one-way way back stays: without it the player could be locked in.
+`productions` field. Secret passages, bypass locks and clues are additions to an archetype, not part of what it is, so
+its core graph leaves them out. A one-way way back stays: without it the player could be locked in.
 """
 from functools import lru_cache
 from random import Random
@@ -26,17 +26,31 @@ def without_seed_nodes(G: nx.DiGraph) -> nx.DiGraph:
     return G
 
 
+def bypass_locks(G: nx.DiGraph) -> set:
+    return {node for node, data in G.nodes(data=True) if data.get('bypass')}
+
+
+def main_lock(G: nx.DiGraph) -> str:
+    """The lock a graph shows, apart from the entrance and bypass locks."""
+    [lock] = [node for node, data in G.nodes(data=True)
+              if data['type'] == 'lock' and not data.get('bypass') and data.get('role') != 'start']
+    return lock
+
+
 def core_graph(G: nx.DiGraph) -> tuple:
-    """(the graph without additions, the additions left out: `clue`, `secret`)."""
+    """(the graph without additions, the additions left out: `bypass`, `clue`, `secret`)."""
     core = G.copy()
     passages = [(u, v) for u, v, mode in G.edges(data='mode') if mode == 'secret']
     clues = {node for node, data in G.nodes(data=True) if data.get('key_type') == KeyType.CLUE}
+    bypasses = bypass_locks(G)
+    removed = clues | bypasses | {key for lock in bypasses for key in G.nodes[lock]['keys']}
     core.remove_edges_from(passages)
-    core.remove_nodes_from(clues)
+    core.remove_nodes_from(removed)
     for _, data in core.nodes(data=True):
-        if 'keys' in data:
-            data['keys'] = data['keys'] - clues
-    return core, [name for name, found in (('clue', clues), ('secret', passages)) if found]
+        for field in ('keys', 'locks'):
+            if field in data:
+                data[field] = data[field] - removed
+    return core, [name for name, found in (('bypass', bypasses), ('clue', clues), ('secret', passages)) if found]
 
 
 def build(names: list) -> nx.DiGraph | None:
@@ -71,8 +85,7 @@ def production_graphs() -> dict:
             G = None if name in metas else build([name, then] if then else [name])
             if G is None:
                 continue
-            [lock] = [node for node, data in G.nodes(data=True) if data['type'] == 'lock' and node != 'L0']
-            archetype = lock_archetype(ARCHETYPES, G, lock)
+            archetype = lock_archetype(ARCHETYPES, G, main_lock(G))
             G = without_seed_nodes(G)
             core, left_out = core_graph(G)
             if left_out and not then:
@@ -82,16 +95,16 @@ def production_graphs() -> dict:
 
 
 def areas_behind(G: nx.DiGraph) -> str:
-    lock = next(node for node, data in G.nodes(data=True) if data['type'] == 'lock')
+    lock = main_lock(G)
     return {1: 'one-area', 2: 'two-areas'}[len(Access.access_successors(G, lock))]
 
 
 def graph_shape(G: nx.DiGraph) -> str:
-    """How a graph looks: `one-area` or `two-areas` behind the lock, with `-returns` (a one-way way back) or `-secret`
-    (a secret passage) added. Keys don't count.
+    """How a graph looks: `one-area` or `two-areas` behind the lock, with `-bypass` (a bypass lock), `-returns` (a
+    one-way way back) or `-secret` (a secret passage) added. Keys don't count.
     """
     connections = {mode for _, _, mode in G.edges(data='mode')} - {'access', 'unlocks'}
-    return '-'.join([areas_behind(G), *sorted(connections)])
+    return '-'.join([areas_behind(G), *(['bypass'] if bypass_locks(G) else []), *sorted(connections)])
 
 
 @lru_cache(maxsize=1)

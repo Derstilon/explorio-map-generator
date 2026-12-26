@@ -77,13 +77,18 @@ Details the diagrams leave open, as implemented:
 - A lock opened only by a clue takes its key usage from the clue; no production
   builds one now.
 - P8 skips the entrance lock and needs a primary key to copy its usage from.
+- Tool assist's spare lies behind the lock; P9c replaces it with a secret passage.
+- P7ao is the Sequence lock of optional content, with one-way ways back instead of a way to the success area.
+- Passages are found from inside (`found_from`); passages and one-way ways back behind a temporary lock are
+  `permanent`. They may look alike in the game, but the one-way one is used once.
 - P9 adds the secret passage in both directions and only once per lock. Into a fail
   area it does so rarely (`RARE_CHANCE`), and not where a one-way back exists: there
   `P9b` replaces the way back, just as rarely. A passage to a fail area never moves
   behind another lock.
 - P7a is the only `objective`: it matches the area holding the goal, moves the
-  goal into its success area and adds a secret passage there in the same step
-  ([[wiki/questions/owner-decisions|owner decision 2026-11-26]]). P7b is a filler.
+  goal into its success area and adds a secret lock from the fail area to it in the
+  same step ([[wiki/questions/owner-decisions|owner decision 2026-12-25]]). P7b is
+  a filler.
 - Fillers have a variant d (P2d, P3d, P4d, P7cd) that moves a secret passage's
   entrance behind the new lock; a fallback passage never moves into a failable
   area or behind a failable lock (so P7cd moves only passages that are not

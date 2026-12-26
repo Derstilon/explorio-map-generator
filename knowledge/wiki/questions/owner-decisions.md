@@ -32,6 +32,19 @@ or [[wiki/questions/scope-and-open-questions|Scope and open questions]].
 
 ## 2026-12-25
 
+### Failing a Sequence Lock that holds the goal leads the long way round
+
+No passage from the area before the lock. A secret lock leads from the fail area to the success area: an ordinary key on
+the fail side, a secret key on the success side. The fail area is tagged `costly`, and content has to make that cost
+plain. A Sequence Lock in optional content (P7ao) has no such lock: failing loses the success area, and one-way ways
+back lead from the success area to the fail area and from there to the area before the lock.
+
+### Secret passages are found from inside; one-way ways back stay on permanent doors
+
+Passages and ways back are tagged `permanent` behind temporary locks. Tripwire keeps its one-way way back, and a trigger
+not yet set off stays armed. A passage and a one-way way back may look alike; the one-way one is used once (its entrance
+opens, crumbles and shuts). Tool assist's spare tool lies on the far side, and a passage may replace it (P9c).
+
 ### A failable lock is not the same as a lock in failable content
 
 Replaces the lock part of [[#Failable means content the player can lose access to]].

@@ -84,7 +84,9 @@ Details the diagrams leave open, as implemented:
   lock and key on the long way from a fail area are `guarded`; no production locks a guarded key away.
 - Tool assist's spare lies behind the lock.
 - Death trap and Quick Choice have one-way ways back from both areas: each to the area before the lock, or from the
-  success area through the fail area (picked by the seed).
+  success area through the fail area (picked by the seed). A temporary failable lock with consumable keys and a fail area
+  is not built yet; the [[wiki/questions/owner-decisions|rule for it]] is a side lock from the fail area to the success
+  area and a key in the success area that leads back.
 - P7ao is the Sequence lock of optional content, with one-way ways back instead of a way to the success area.
 - Passages are found from inside (`found_from`) and are secret from outside, or by chance from both sides
   (`secret_from`, `BOTH_SIDES_CHANCE`), but never from inside a fail area that has no one-way way back. Passages and

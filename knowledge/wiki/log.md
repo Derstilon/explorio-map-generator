@@ -20,6 +20,11 @@ Navigation: [[index|Wiki index]] · [[overview|Vault overview]] · [[hot|Recent 
 - [[wiki/questions/owner-decisions|Owner decisions]] and [[wiki/entities/production-catalogue|Production catalogue]]:
   `secret_from` on passages.
 
+## [2026-12-26] save | Failable locks and chests
+
+- [[wiki/questions/owner-decisions|Owner decisions]]: ways back behind temporary failable locks, trapped chests stay put,
+  locks in front of a passage entrance are `skippable`, and the consumable-key rule (not built).
+
 ## [2026-12-26] save | Proposed: spent key, skipping and intent
 
 - [[wiki/concepts/lock-complexities|Lock complexities]] gained a section of proposals, none built.

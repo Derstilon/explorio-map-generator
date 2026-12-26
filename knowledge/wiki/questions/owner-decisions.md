@@ -38,6 +38,12 @@ Some passages are secret from both sides, by chance; the rest only from outside.
 a fail area that has no other way out. In the generator that is a fail area without a one-way way back: the long way
 through a side lock does not count. The chance is one in four (`BOTH_SIDES_CHANCE`, not set by the owner).
 
+### Ways back behind a temporary failable lock with consumable keys
+
+A rule for later productions; none builds such a lock today (Tool assist is temporary and failable with consumable keys,
+but has no fail area). It takes the setup of a permanent lock, a side lock from the fail area to the success area, plus a
+key in the success area that leads back to the area before the lock.
+
 ### A lock in front of a passage entrance gets no more keys or clues
 
 A lock added by P2d, P3d or P4d can always be skipped, as the passage's far end is reachable without opening it. It is

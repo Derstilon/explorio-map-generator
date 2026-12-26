@@ -6,6 +6,7 @@ import yaml
 import archetypes
 import complexities
 from archetype_view import archetype_list, complexity_list
+from complexity_graphs import GRAPHS
 from lock_and_key_productions import PRODUCTIONS
 from main import generate
 from nodes import KeyType
@@ -41,6 +42,8 @@ def effects(before, G):
     found = []
 
     for lock in new_locks:
+        if G.nodes[lock].get('guarded'):
+            found.append(('guarded-approach', target(G, lock)))
         if G.nodes[lock].get('bypass'):
             [outer] = areas_of(G, lock)
             if G.nodes[outer].get('outcome') == 'fail':  # the lock that was failed
@@ -152,7 +155,7 @@ def test_the_view_derives_what_applies_each_enclose_complexity(observed):
         assert {link['id'] for link in listed[id]['applied_by']} == expected, id
 
 
-def test_no_production_moves_a_guarded_key(observed):
+def test_no_production_moves_anything_guarded(observed):
     _, _, moved_guarded = observed
     assert not moved_guarded
 
@@ -171,7 +174,7 @@ def test_archetypes_and_complexities_link_both_ways():
 
 def test_proposed_complexities_have_only_a_line_and_candidates():
     proposed = [entry for entry in COMPLEXITIES.values() if entry.status == 'proposed']
-    assert len(proposed) == 8
+    assert len(proposed) == 5
     assert all(not (entry.productions or entry.archetypes or entry.notes) for entry in proposed)
 
 
@@ -187,7 +190,7 @@ def test_a_production_without_a_complexity_fails():
 @pytest.mark.parametrize('change, message', [
     ({'group': 'other'}, 'group'), ({'productions': ['P99']}, 'unknown productions'),
     ({'archetypes': ['chest']}, 'unknown archetypes'), ({'productions': []}, 'needs productions'),
-    ({'candidates': ['alarm']}, 'do not belong'), ({'status': 'proposed'}, 'do not belong'),
+    ({'candidates': ['siren']}, 'unknown candidates'), ({'status': 'proposed'}, 'do not belong'),
     ({'play_pattern': ''}, 'missing'), ({'name': 'Disarm key'}, 'two complexities'),
 ])
 def test_a_broken_entry_is_rejected(change, message):
@@ -195,3 +198,12 @@ def test_a_broken_entry_is_rejected(change, message):
     broken[0] |= change
     with pytest.raises(complexities.ComplexityError, match=message):
         complexities.parse(broken, CATALOGUE, PRODUCTIONS)
+
+
+def test_every_complexity_has_a_graph_that_marks_what_it_adds():
+    assert set(GRAPHS) == set(COMPLEXITIES)
+    for id, graph in GRAPHS.items():
+        assert any(item.get('added') or item.get('new_end') for item in graph['nodes'] + graph['edges']), id
+        ids = {node['id'] for node in graph['nodes']}
+        assert len(ids) == len(graph['nodes']), id
+        assert all({edge['source'], edge['target']} <= ids for edge in graph['edges']), id

@@ -40,22 +40,22 @@
       <span id="count" aria-live="polite"></span>
     </header>
     <p id="error" class="error" hidden></p>
-    <div id="browser">
-      <div id="list">
+    <div id="browser" class="browser">
+      <div id="list" class="list">
         <table>
           <thead><tr id="columns"></tr></thead>
-          <tbody id="rows"></tbody>
+          <tbody id="rows" class="rows"></tbody>
         </table>
         <p id="empty" hidden>No archetype matches these filters.</p>
       </div>
-      <article id="detail">
+      <article id="detail" class="detail">
         <header>
           <h2 id="detail-name"></h2>
           <div id="detail-tags"></div>
         </header>
         <div id="plan-panel">
           <div id="plan-frame">
-            <svg id="plan" role="img"></svg>
+            <svg id="plan" class="plan" role="img"></svg>
             <p id="no-graph">There is no graph yet for this archetype.</p>
           </div>
           <div id="carousel" role="group" aria-label="Graphs of this archetype">
@@ -64,7 +64,7 @@
             <button id="graph-next" type="button" aria-label="Next graph">›</button>
           </div>
           <p id="graph-caption" class="hint"></p>
-          <div id="graph-legend"></div>
+          <div id="graph-legend" class="legend-row"></div>
         </div>
         <h3>What it does</h3>
         <p id="detail-pattern"></p>
@@ -90,9 +90,28 @@
         </section>
       </article>
     </div>
-    <div id="complexities" hidden>
-      <p class="hint">An archetype is what a lock is. A complexity is what a production does with a lock relative to
-        what is already in the graph.</p>
+    <div id="complexities" class="browser" hidden>
+      <div class="list">
+        <table>
+          <thead><tr><th>Name</th><th>Status</th><th>Done by</th></tr></thead>
+          <tbody id="complexity-rows" class="rows"></tbody>
+        </table>
+      </div>
+      <article class="detail">
+        <header>
+          <h2 id="complexity-name"></h2>
+          <div id="complexity-tags"></div>
+        </header>
+        <svg id="complexity-plan" class="plan" role="img"></svg>
+        <div id="complexity-legend" class="legend-row"></div>
+        <h3>What it does</h3>
+        <p id="complexity-pattern"></p>
+        <p id="complexity-only-for"></p>
+        <p class="hint">An archetype is what a lock is. A complexity is what a production does with a lock relative to
+          what is already in the graph. The graph only shows the idea.</p>
+        <dl id="complexity-links" class="links"></dl>
+        <ul id="complexity-notes"></ul>
+      </article>
     </div>
   </main>
 

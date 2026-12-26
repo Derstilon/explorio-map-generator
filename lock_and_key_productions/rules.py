@@ -33,7 +33,8 @@ once (its entrance opens, crumbles and shuts).
 
 A `bypass` lock is a second way past something, with a `secret` key on the hard side and an ordinary key on the other.
 It is an addition, not an archetype of its own. After a failed lock it leads from the fail area to the success area, and
-that fail area is tagged `costly`: content has to make the long way visibly worse. P10 puts one in place of a secret
+that fail area is tagged `costly`: content has to make the long way visibly worse. The lock and its key in the fail
+area are `guarded`, so the long way has a price already. P10 puts one in place of a secret
 passage: a hidden key skips the lock from outside, an ordinary one makes the way back easy.
 
 P11 puts a key in a Death trap's fail area that `disarms` the trap: a consolation for falling.
@@ -45,8 +46,9 @@ Keys: `trap` marks an input that triggers the lock's fail state when used. On a 
 locks have an ordinary key too. A trap key never lies in an area without an ordinary key: its area has to hold one for
 another lock when it is added (beside_a_key), and whatever moves a key away leaves a new one there.
 
-`guarded` marks a danger around getting a key. Pick your poison's consumable keys and Ambush's key are guarded, which is
-their price. A guarded key is never locked behind another lock.
+`guarded` marks a danger around getting a key, or around a lock. Pick your poison's consumable keys, Ambush's key, and
+the lock and key on the long way from a fail area are guarded, which is their price. Nothing guarded is put behind
+another lock.
 
 P1m puts a chest around a Tripwire's trigger: the chest is `trapped`, so opening it (with a key of its own, needed for
 nothing else) sets the trigger off. It always comes with a clue. The area inside the chest is `bait`: no production
@@ -94,8 +96,9 @@ ANY_AREA = area_pattern()
 SAFE_AREA = area_pattern(access_mode=not_failable)
 # A closed NOR lock (Death trap) stays put: its trap key forces the player into the fail area, from which they retry, so
 # the key, the lock and the way back belong in one area.
+# A guarded lock stays with its danger.
 MOVABLE_LOCK = area_with('lock', lock_state=LockState.CLOSED, logic_gate=lambda gate: gate != LogicGate.NOR,
-                         anchored=lambda anchored: not anchored)
+                         anchored=lambda anchored: not anchored, guarded=lambda guarded: not guarded)
 # a trap key is not hidden behind a lock of its own: it has to be one of the choices. An anchored key stays where it
 # is: a trapped chest's clue has to be found before the chest is opened. A guarded key has its price already
 AREA_KEY = area_with('key', trap=lambda trap: not trap, anchored=lambda anchored: not anchored,
@@ -297,12 +300,16 @@ def add_bypass(G, outer, inner, secret_side):
         if side == secret_side:
             G.nodes[key]['secret'] = True
     Access.recompute_depths(G)
+    return lock
 
 
 def add_long_way(G, fail, success):
     """From a fail area on to the success area, at a cost; the way back from there is the hidden one."""
     G.nodes[fail]['costly'] = True
-    add_bypass(G, fail, success, secret_side=success)
+    lock = add_bypass(G, fail, success, secret_side=success)
+    [key] = G.nodes[lock]['keys'] & G.nodes[fail]['keys']
+    G.nodes[key]['guarded'] = True
+    G.nodes[lock]['guarded'] = True
 
 
 def sequence_lock(G, rng, match):

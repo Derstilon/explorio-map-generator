@@ -648,6 +648,17 @@ def test_consumable_keys_of_a_decision_and_an_ambush_are_guarded(name, guarded):
     assert len(keys) == guarded and all(key['reusability'] == Reusability.CONSUMABLE for key in keys)
 
 
+@pytest.mark.parametrize('name', ['P7a', 'P12b'])
+def test_the_long_way_from_a_fail_area_has_a_guarded_lock_and_key(name):
+    G = base_graph()
+    assert PRODUCTIONS[name].apply(G, Random(0))
+    [lock, key] = sorted((node for node, data in G.nodes(data=True) if data.get('guarded')),
+                         key=lambda node: G.nodes[node]['type'] != 'lock')
+    assert G.nodes[lock].get('bypass') and G.nodes[key]['lock'] == lock
+    [area] = access_parent(G, key)
+    assert G.nodes[area]['outcome'] == 'fail'
+
+
 @pytest.mark.parametrize('name', ['P1c', 'P2c', 'P3c'])
 def test_a_guarded_key_is_never_locked_away(name):
     G = base_graph()

@@ -17,7 +17,7 @@ STATUSES = ('implemented', 'proposed')
 # what a complexity can be done to besides an archetype
 OTHER_TARGETS = ('side-lock', 'new-area', 'goal-key', 'secret-passage', 'way-back')
 COMMON_FIELDS = ('id', 'name', 'group', 'status', 'play_pattern')
-FIELDS = {'implemented': ('productions', 'archetypes', 'notes'), 'proposed': ('candidates',)}
+FIELDS = {'implemented': ('productions', 'archetypes', 'notes', 'candidates'), 'proposed': ('candidates',)}
 
 
 class ComplexityError(ValueError):
@@ -32,6 +32,7 @@ class Complexity:
     status: str
     play_pattern: str
     productions: tuple = ()
+    only_for: str = ''  # empty when it fits any lock or key
     archetypes: tuple = ()  # archetype ids and OTHER_TARGETS
     notes: tuple = ()
     candidates: tuple = ()  # archetype ids
@@ -50,7 +51,7 @@ def _parse_entry(index: int, entry, catalogue: Catalogue, productions) -> Comple
     for field, values in (('group', GROUPS), ('status', STATUSES)):
         if entry[field] not in values:
             raise error(f'{field} {entry[field]!r} is not one of {list(values)}')
-    unknown = set(entry) - set(COMMON_FIELDS) - set(FIELDS[entry['status']])
+    unknown = set(entry) - set(COMMON_FIELDS) - {'only_for'} - set(FIELDS[entry['status']])
     if unknown:
         raise error(f'fields {sorted(unknown)} do not belong to a {entry["status"]} entry')
     lists = {field: tuple(entry.get(field) or ()) for fields in FIELDS.values() for field in fields}
@@ -61,7 +62,8 @@ def _parse_entry(index: int, entry, catalogue: Catalogue, productions) -> Comple
         unknown = [value for value in lists[field] if value not in known]
         if unknown:
             raise error(f'unknown {field} {unknown}')
-    return Complexity(**{field: str(entry[field]).strip() for field in COMMON_FIELDS}, **lists)
+    return Complexity(**{field: str(entry[field]).strip() for field in COMMON_FIELDS},
+                      only_for=str(entry.get('only_for') or '').strip(), **lists)
 
 
 def parse(entries: list, catalogue: Catalogue, productions) -> dict:

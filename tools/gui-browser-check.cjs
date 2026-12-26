@@ -557,7 +557,7 @@ async function download(page, buttonId) {
     (await page.textContent('#detail-name')) === 'Tool assist' && (await shown()).startsWith('Graph 2 of 3'), await shown());
   await page.evaluate(() => select('ambush-at-the-gate'));
   check('archetypes: another archetype starts at its first graph, and shows the ambush key',
-    (await shown()).startsWith('Graph 1 of 2') && (await page.textContent('#plan .plan-key')) === 'K1guarded, consumable',
+    (await shown()).startsWith('Graph 1 of 2') && (await page.textContent('#plan .plan-key')) === 'K1consumable' && Boolean(await page.$('#plan .plan-key .guard')),
     `${await shown()} ${await page.textContent('#plan .plan-key')}`);
   await page.evaluate(() => select('sequence-lock'));
   await page.screenshot({ path: screenshotPath.replace(/\.png$/, '-archetypes.png') });
@@ -586,11 +586,27 @@ async function download(page, buttonId) {
     === 'New way, Lock moved deeper, Key locked away, Trapped container / Lock moved deeper, Key locked away, One more key, Added clue',
     chest.join(' / '));
   await page.click('#detail-complexities button:text("One more key")');
-  check('complexities: a link from an archetype opens its card, without the filters',
-    (await page.textContent('#complexities article.linked h3')) === 'One more key' && (await page.isHidden('#browser'))
-    && (await page.isHidden('#filters')) && (await page.$$('#complexities article')).length === 23);
+  check('complexities: a link from an archetype selects it in its list, without the filters',
+    (await page.textContent('#complexity-name')) === 'One more key' && (await page.isHidden('#browser'))
+    && (await page.isHidden('#filters')) && (await page.$$('#complexity-rows tr[data-id]')).length === 21);
+  await page.click('#complexity-rows tr[data-id="shared-supply"]');
+  const onlyFor = await page.textContent('#complexity-only-for');
+  await page.click('#complexity-rows tr[data-id="new-way"]');
+  check('complexities: a limit to some keys or locks is said, and only where there is one',
+    onlyFor === 'Only for: consumable keys.' && (await page.textContent('#complexity-only-for')) === '', onlyFor);
+  await page.click('#complexity-rows tr[data-id="one-more-key"]');
   await page.screenshot({ path: screenshotPath.replace(/\.png$/, '-complexities.png') });
-  await page.click('#complexities article[data-id="disarm-key"] button');
+  const undrawn = [];
+  for (const id of await page.$$eval('#complexity-rows tr[data-id]', (rows) => rows.map((row) => row.dataset.id))) {
+    await page.click(`#complexity-rows tr[data-id="${id}"]`);
+    const [drawn, nodes] = await page.evaluate(() => [document.querySelectorAll('#complexity-plan [data-id]').length,
+      view.complexities.find((entry) => entry.id === view.complexity).graph.nodes.length]);
+    if (drawn !== nodes) undrawn.push(`${id} ${drawn}/${nodes}`);
+    await page.locator('#complexity-plan').screenshot({ path: screenshotPath.replace(/\.png$/, `-complexity-${id}.png`) });
+  }
+  check('complexities: every graph draws all its nodes', !undrawn.length, undrawn.join('; '));
+  await page.click('#complexity-rows tr[data-id="disarm-key"]');
+  await page.click('#complexity-links button');
   check('complexities: a link to an archetype opens it',
     (await page.textContent('#detail-name')) === 'Death Trap' && (await page.isVisible('#browser')));
 

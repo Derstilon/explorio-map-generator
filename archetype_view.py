@@ -12,6 +12,7 @@ import networkx as nx
 
 import complexities
 from archetypes import DIMENSIONS, lock_archetype
+from complexity_graphs import GRAPHS
 from lock_and_key_productions import PRODUCTIONS
 from main import ARCHETYPES, base_graph
 from nodes import Access, KeyType
@@ -145,7 +146,9 @@ def complexity_list() -> list:
             'group': entry.group,
             'status': entry.status,
             'play_pattern': entry.play_pattern,
+            'only_for': entry.only_for,
             'productions': list(entry.productions),
+            'graph': GRAPHS[entry.id],
             'notes': list(entry.notes),
             'applied_by': [archetype_link(archetype.id) for archetype in ARCHETYPES
                            if numbers.get(archetype.id, set()) & applying],

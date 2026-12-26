@@ -64,7 +64,8 @@ const VALUE_LABELS = {
 };
 // What a meta production does to a graph, for the caption.
 const META_EFFECTS = {
-  P8: 'adds a key', P9: 'adds a secret passage', P9c: 'replaces the far-side tool with a secret passage', P9b: 'replaces the one-way back with a secret passage (rare)',
+  P8: 'adds a key', P9: 'adds a secret passage', P9c: 'replaces the far-side tool with a secret passage',
+  P11: 'adds a key that disarms the trap to the fail area', P9b: 'replaces the one-way back with a secret passage (rare)',
 };
 const ADDITIONS = { bypass: 'secret lock', clue: 'clue', secret: 'secret passage' };
 const GATE_CASES = [
@@ -251,10 +252,12 @@ function lockLabels(archetype) {
 }
 
 function keyLabels(node) {
+  // a key that disarms the trap is not one of the lock's inputs, so its usage means nothing
+  if (node.disarms) return [node.id, 'disarms'];
   // a clue doesn't act on the lock, so its usage means nothing
   if (node.key_type === 'CLUE') return [node.id, 'clue'];
   const kind = [valueLabel(node.reusability), ...(node.key_type === 'PRIMARY' ? [] : [node.key_type]), ...(node.trap ? ['trap'] : [])];
-  return [node.id, [...(node.secret ? ['secret'] : []), ...(node.guarded ? ['guarded'] : []), ...kind].join(', ').toLowerCase(), ...(node.starts_active ? ['starts active'] : [])];
+  return [node.id, [...(node.secret ? ['secret'] : []), ...(node.guarded ? ['guarded'] : []), ...kind].join(', ').toLowerCase()];
 }
 
 function renderPlan(archetype) {

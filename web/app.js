@@ -32,7 +32,7 @@ const EDGE_HEADINGS = {
 const TOOLTIP_FIELDS = [
   ['role', 'Role'], ['type', 'Type'], ['created_by', 'Created by'], ['depth', 'Depth'],
   ['logic_gate', 'Logic gate'], ['lock_state', 'Base state'], ['open_mode', 'Open mode'], ['access_mode', 'Access'],
-  ['reusability', 'Key usage'], ['key_type', 'Key type'], ['starts_active', 'Starts active'], ['trap', 'Trap'], ['secret', 'Secret'], ['guarded', 'Guarded'], ['trapped', 'Trapped'], ['bait', 'Bait'], ['bypass', 'Bypass'], ['costly', 'Costly way on'], ['lock', 'Opens lock'], ['keys', 'Keys'], ['locks', 'Locks'],
+  ['reusability', 'Key usage'], ['key_type', 'Key type'], ['trap', 'Trap'], ['secret', 'Secret'], ['guarded', 'Guarded'], ['trapped', 'Trapped'], ['bait', 'Bait'], ['bypass', 'Bypass'], ['costly', 'Costly way on'], ['disarms', 'Disarms the trap'], ['lock', 'Opens lock'], ['keys', 'Keys'], ['locks', 'Locks'],
   ['outcome', 'Outcome'], ['env_biome', 'Environment biome'], ['enc_biome', 'Encounter biomes'], ['archetype', 'Archetype'], ['flavour', 'Flavour'],
   ['complexity', 'Complexity'],
 ];
@@ -227,7 +227,7 @@ function badge(node) {
   }
   // a clue doesn't act on its lock, so its usage means nothing
   if (node.key_type === 'CLUE') return SHORT.CLUE;
-  if (node.type === 'key') return [SHORT[node.reusability], SHORT[node.key_type], ...(node.trap ? ['TRAP'] : [])].join(' · ');
+  if (node.type === 'key') return [SHORT[node.reusability], node.disarms ? 'DISARMS' : SHORT[node.key_type], ...(node.trap ? ['TRAP'] : [])].join(' · ');
   return node.depth === null || node.depth === undefined ? '' : `depth ${node.depth}`;
 }
 

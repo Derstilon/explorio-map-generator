@@ -75,7 +75,7 @@ def test_used_archetypes_are_the_ones_generated_graphs_contain(listed):
 
 
 def test_archetypes_are_grouped_by_the_number_of_areas(drawn):
-    two = {'sequence-lock', 'gambit-puzzle', 'death-trap'}
+    two = {'sequence-lock', 'gambit-puzzle', 'death-trap', 'quick-choice', 'cipher'}
     assert {id: archetype['shape'] for id, archetype in drawn.items()} == {
         id: 'two-areas' if id in two else 'one-area' for id in drawn}
 
@@ -99,14 +99,18 @@ def test_an_archetype_lists_every_different_graph_core_first(drawn):
         'gambit-puzzle': [(['P7b'], None, [], 'two-areas'), (['P7b'], 'P9', [], 'two-areas-secret')],
         'death-trap': [(['P7c'], None, ['clue'], 'two-areas-returns'),
                        (['P7c'], None, [], 'two-areas-returns'),
-                       (['P7c'], 'P8', [], 'two-areas-returns'), (['P7c'], 'P9b', [], 'two-areas-secret')],
+                       (['P7c'], 'P8', [], 'two-areas-returns'), (['P7c'], 'P9b', [], 'two-areas-secret'),
+                       (['P7c'], 'P11', [], 'two-areas-returns')],
+        'quick-choice': [(['P12a'], None, [], 'two-areas-returns'), (['P12a'], 'P9b', [], 'two-areas-returns-secret')],
+        'cipher': [(['P12b'], None, ['bypass', 'clue'], 'two-areas'), (['P12b'], None, [], 'two-areas-bypass'),
+                   (['P12b'], 'P9', [], 'two-areas-bypass-secret')],
     }
 
 
 def test_a_core_graph_has_no_additions_but_keeps_a_way_back(drawn):
     for id, archetype in drawn.items():
         core = archetype['graphs'][0]['graph']
-        ways_back = {'returns'} if id in ('tripwire-trap', 'death-trap') else set()
+        ways_back = {'returns'} if id in ('tripwire-trap', 'death-trap', 'quick-choice') else set()
         # sequence-lock's first core graph is the objective one, which has no way back
         assert {edge['mode'] for edge in core['edges']} == {'access', 'unlocks'} | ways_back, id
         assert not any(node.get('key_type') == 'CLUE' or node.get('bypass') or node.get('secret') for node in core['nodes']), id

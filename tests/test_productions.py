@@ -42,7 +42,7 @@ EXPECTED = {
     'P2a': ('gate-lock', 1, 2), 'P2b': ('gate-lock', 1, 2), 'P2c': ('gate-lock', 1, 2),
     'P3a': ('pick-your-poison', 1, 3), 'P3b': ('pick-your-poison', 1, 3), 'P3c': ('pick-your-poison', 1, 3),
     'P4': ('ambush-at-the-gate', 1, 1), 'P5': ('tripwire-trap', 1, 1), 'P6': ('tool-assist', 1, 2),
-    'P7ao': ('sequence-lock', 2, 2), 'P7b': ('gambit-puzzle', 2, 2), 'P7c': ('death-trap', 2, 2),
+    'P7ao': ('sequence-lock', 2, 2), 'P7b': ('gambit-puzzle', 2, 2), 'P7c': ('death-trap', 2, 2), 'P12a': ('quick-choice', 2, 2),
 }
 
 
@@ -105,14 +105,6 @@ def test_ambush_key_lies_in_the_ambush_area():
     assert G.nodes[behind]['access_mode'] == AccessMode.OPTIONAL and G.nodes[lock]['lock_state'] == LockState.OPEN
 
 
-def test_only_the_ambush_key_starts_active():
-    for name, production in PRODUCTIONS.items():
-        G = base_graph()
-        if production.apply(G, Random(0)):
-            active = {key for key, data in G.nodes(data=True) if data.get('starts_active')}
-            assert active == ({'K1'} if name == 'P4' else set()), name
-
-
 def test_tripwire_area_returns_to_the_area_before_it():
     G = base_graph()
     before = set(G.nodes)
@@ -132,7 +124,7 @@ def test_trap_keys_of_each_production(name):
     primary = [G.nodes[key].get('trap', False) for key in keys if G.nodes[key]['key_type'] == KeyType.PRIMARY]
     if name in ('P5', 'P7c'):
         assert primary == [True], 'a NOR lock: no input may be active'
-    elif name == 'P7ao':
+    elif name in ('P7ao', 'P12a'):
         assert sorted(primary) == [False, True]
     else:
         assert not any(G.nodes[key].get('trap') for key in keys)
@@ -238,7 +230,7 @@ def test_a_trap_key_is_never_moved_away_from_its_lock():
         assert access_parent(G, trap) == ['A0']
 
 
-@pytest.mark.parametrize('name', [name for name in sorted(EXPECTED) if name[:2] in ('P1', 'P2', 'P3')])
+@pytest.mark.parametrize('name', [name for name in sorted(EXPECTED) if PRODUCTIONS[name].number in ('1', '2', '3')])
 def test_an_ordinary_lock_in_failable_content_keeps_its_archetype(name):
     G = graph_with_closed_lock()
     for node in ('A0', 'A1', 'K0', 'K1'):
@@ -449,7 +441,7 @@ def test_objective_needs_the_goal_and_an_area_that_is_not_failable():
 
 
 def test_only_objective_productions_have_the_objective_role():
-    assert [production.name for production in PRODUCTION_LIST if production.role == 'objective'] == ['P7a']
+    assert [production.name for production in PRODUCTION_LIST if production.role == 'objective'] == ['P7a', 'P12a', 'P12b']
 
 
 def test_goal_leaves_the_first_area_when_an_objective_step_runs():
@@ -525,12 +517,24 @@ def test_failure_decrease_does_not_add_a_passage_again_after_its_entrance_moved(
     assert PRODUCTIONS['P9'].apply(G, Random(0)) is False
 
 
+def leads_out(G, area, other):
+    data = G.edges[area, other]
+    return data['mode'] == 'returns' or data['mode'] == 'secret' and data['found_from'] == area
+
+
+def can_be_retried(G, lock):
+    return (all(G.nodes[key]['reusability'] == Reusability.REUSABLE for key in G.nodes[lock]['keys'])
+            and any(G.nodes[area].get('outcome') == 'fail' and any(leads_out(G, area, s) for s in G.successors(area))
+                    for area in access_children(G, lock)))
+
+
 def reachable_keys_when_every_failable_lock_fails(G):
     """Keys the player can reach when every FAILABLE lock is failed or left shut.
 
-    A failed lock opens its fail area, never another one. Any other lock opens once it is open by default or one of its
-    keys is reachable; areas also connect through `returns` edges. Secret passages don't count: they are found from
-    inside.
+    A failed lock opens its fail area, never another one, unless it can be retried: its keys are never used up and the
+    fail area returns. Any other lock opens once it is open by default or one of its
+    keys is reachable; areas also connect through `returns` edges. A secret passage is used only from the area
+    it is found in.
     """
     [start] = [node for node, data in G.nodes(data=True) if data.get('role') == 'start']
     opened, areas, keys = {start}, set(), set()
@@ -540,10 +544,11 @@ def reachable_keys_when_every_failable_lock_fails(G):
         areas |= {child for area in list(areas) for lock in G.nodes[area]['locks']
                   if any(G.nodes[key].get('trap') and key in keys for key in G.nodes[lock]['keys'])
                   for child in access_children(G, lock) if G.nodes[child].get('outcome') == 'fail'}
-        areas |= {s for area in list(areas) for s in G.successors(area) if G.edges[area, s]['mode'] == 'returns'}
+        areas |= {s for area in list(areas) for s in G.successors(area) if leads_out(G, area, s)}
         keys |= {s for area in areas for s in access_children(G, area) if G.nodes[s]['type'] == 'key'}
         opened |= {lock for area in areas for lock in access_children(G, area)
-                   if G.nodes[lock]['type'] == 'lock' and G.nodes[lock]['access_mode'] != AccessMode.FAILABLE
+                   if G.nodes[lock]['type'] == 'lock'
+                   and (G.nodes[lock]['access_mode'] != AccessMode.FAILABLE or can_be_retried(G, lock))
                    and (G.nodes[lock]['lock_state'] == LockState.OPEN or G.nodes[lock]['keys'] & keys)}
         if len(opened) + len(areas) + len(keys) == size:
             return keys
@@ -643,3 +648,111 @@ def test_the_guard_of_a_locked_away_key_moves_to_its_lock():
             break
     else:
         pytest.fail('no guarded key was ever locked away')
+
+
+def test_a_quick_choice_can_be_retried_and_keeps_its_two_keys_together():
+    G = base_graph()
+    before = set(G.nodes)
+    assert PRODUCTIONS['P12a'].apply(G, Random(0))
+    [lock], keys, areas = new_nodes(G, before)
+    fail, success = (next(a for a in areas if G.nodes[a]['outcome'] == outcome) for outcome in ('fail', 'success'))
+    assert access_parent(G, 'K0') == [success] and G.nodes[success]['access_mode'] == AccessMode.REQUIRED
+    assert {(u, v) for u, v, mode in G.edges(data='mode') if mode == 'returns'} == {(fail, 'A0'), (success, 'A0')}
+    assert all(G.nodes[key]['reusability'] == Reusability.REUSABLE for key in keys)
+    assert PRODUCTIONS['P1b'].apply(G, Random(0)) is False
+    for seed in range(20):
+        applied = base_graph()
+        assert PRODUCTIONS['P12a'].apply(applied, Random(0)) and PRODUCTIONS['P1c'].apply(applied, Random(seed))
+        assert all(access_parent(applied, key) == ['A0'] for key in keys)
+
+
+def test_a_cipher_leads_to_the_goal_from_either_side():
+    G = base_graph()
+    before = set(G.nodes)
+    assert PRODUCTIONS['P12b'].apply(G, Random(0))
+    locks, _, areas = new_nodes(G, before)
+    fail, success = (next(a for a in areas if G.nodes[a]['outcome'] == outcome) for outcome in ('fail', 'success'))
+    [bypass] = [lock for lock in locks if G.nodes[lock].get('bypass')]
+    assert access_parent(G, bypass) == [fail] and access_children(G, bypass) == [success]
+    assert G.nodes[fail]['costly']
+    assert access_parent(G, 'K0') == [success] and G.nodes[success]['access_mode'] == AccessMode.REQUIRED
+    archetypes.tag_locks(CATALOGUE, G)
+    assert [G.nodes[lock].get('archetype') for lock in locks] == ['cipher', None]
+
+
+@pytest.mark.parametrize('seed', range(20))
+def test_a_ciphers_clue_stays_in_front_of_it(seed):
+    G = base_graph()
+    assert PRODUCTIONS['P12b'].apply(G, Random(0))
+    [clue] = [key for key, data in G.nodes(data=True) if data.get('key_type') == KeyType.CLUE]
+    PRODUCTIONS['P1c'].apply(G, Random(seed))
+    assert access_parent(G, clue) == ['A0'] and G.nodes[clue]['lock'] == 'L1'
+
+
+def test_a_secret_lock_stays_open_and_its_keys_are_never_used_up():
+    G, _ = graph_with_passage()
+    assert PRODUCTIONS['P10'].apply(G, Random(0))
+    [lock] = [node for node, data in G.nodes(data=True) if data.get('bypass')]
+    assert G.nodes[lock]['open_mode'] == OpenMode.PERMANENT
+    assert {G.nodes[key]['reusability'] for key in G.nodes[lock]['keys']} == {Reusability.REUSABLE}
+
+
+@pytest.mark.parametrize('seed', range(20))
+def test_a_disarm_key_is_a_reusable_spare_in_the_fail_area(seed):
+    G = base_graph()
+    assert PRODUCTIONS['P7c'].apply(G, Random(0)) and PRODUCTIONS['P11'].apply(G, Random(seed))
+    [key] = [node for node, data in G.nodes(data=True) if data.get('disarms')]
+    assert G.nodes[access_parent(G, key)[0]]['outcome'] == 'fail'
+    assert (G.nodes[key]['key_type'], G.nodes[key]['reusability']) == (KeyType.SPARE, Reusability.REUSABLE)
+
+
+def test_a_disarm_key_leaves_room_for_another_trap():
+    G = base_graph()
+    assert PRODUCTIONS['P7c'].apply(G, Random(0)) and PRODUCTIONS['P11'].apply(G, Random(0))
+    assert PRODUCTIONS['P8'].apply(G, Random(0))
+
+
+def test_the_lock_a_secret_way_in_skips_stays_beside_it():
+    G, behind = graph_with_passage()
+    assert PRODUCTIONS['P10'].apply(G, Random(0))
+    [lock] = [node for node in G.predecessors(behind) if not G.nodes[node].get('bypass')]
+    for name in ('P1b', 'P2b', 'P3b'):
+        for seed in range(20):
+            PRODUCTIONS[name].apply(G, Random(seed))
+    assert G.has_edge('A0', lock)
+
+
+def test_a_secret_way_in_needs_the_lock_it_skips_in_the_passages_area():
+    G, _ = graph_with_passage()
+    assert PRODUCTIONS['P1b'].apply(G, Random(0)), 'the tool assist moves behind a chest, the passage stays'
+    assert PRODUCTIONS['P10'].apply(G, Random(0)) is False
+
+
+def test_no_secret_way_into_an_area_with_a_one_way_back():
+    G = base_graph()
+    assert PRODUCTIONS['P7ao'].apply(G, Random(0)) and PRODUCTIONS['P9'].apply(G, Random(0))
+    assert PRODUCTIONS['P10'].apply(G, Random(0)) is False, 'a player who failed could get in and drop back'
+
+
+def test_a_secret_way_in_replaces_a_passage_with_a_lock():
+    G, behind = graph_with_passage()
+    before = set(G.nodes)
+    assert PRODUCTIONS['P10'].apply(G, Random(0))
+    [lock], keys, _ = new_nodes(G, before)
+    assert secret_edges(G) == [] and G.nodes[lock]['bypass']
+    assert access_parent(G, lock) == ['A0'] and access_children(G, lock) == [behind]
+    assert {access_parent(G, key)[0]: G.nodes[key].get('secret', False) for key in keys} == {'A0': True, behind: False}
+    assert PRODUCTIONS['P9'].apply(G, Random(0)) is False, 'no passage beside the secret lock'
+
+
+def test_a_death_trap_is_disarmed_from_its_fail_area_once():
+    G = base_graph()
+    assert PRODUCTIONS['P7c'].apply(G, Random(0))
+    before = set(G.nodes)
+    assert PRODUCTIONS['P11'].apply(G, Random(0))
+    _, [key], _ = new_nodes(G, before)
+    [fail] = [area for area, data in G.nodes(data=True) if data.get('outcome') == 'fail']
+    assert access_parent(G, key) == [fail] and G.nodes[key]['disarms']
+    assert PRODUCTIONS['P11'].apply(G, Random(0)) is False
+    archetypes.tag_locks(CATALOGUE, G)
+    assert G.nodes['L1']['archetype'] == 'death-trap'

@@ -55,7 +55,7 @@ the lock and key on the long way from a fail area are guarded, which is their pr
 another lock.
 
 P1m puts a chest around a Tripwire's trigger: the chest is `trapped`, so opening it (with a key of its own, needed for
-nothing else) sets the trigger off. It always comes with a clue. The area inside the chest is `bait`: no production
+nothing else) sets the trigger off. It always comes with a clue, and it is never moved. The area inside the chest is `bait`: no production
 builds in it, so nothing the player needs is ever in there, and it may hold a trap key alone.
 
 Rare matches: a secret passage into a fail area is unusual, so P9 uses such a match only with RARE_CHANCE.
@@ -182,6 +182,7 @@ def trapped_chest(G, rng, match):
     """A chest around a trap key: opening the chest sets the trigger off."""
     area, lock, behind, _ = lock_in_front(G, match, LogicGate.AND, LockState.CLOSED, OpenMode.PERMANENT)
     G.nodes[lock]['trapped'] = True
+    G.nodes[lock]['anchored'] = True  # the chest stays by the clue and the key to it
     G.nodes[behind]['bait'] = True
     # nobody has to open this chest, wherever it stands
     Key.add_new_key(G, C, PRIMARY, lock, area, OPTIONAL)

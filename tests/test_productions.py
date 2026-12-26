@@ -603,11 +603,18 @@ def test_a_trapped_chest_holds_the_trigger_and_comes_with_a_clue():
 def test_a_trapped_chests_clue_is_never_moved_away(seed):
     G, _ = graph_with_tripwire()
     assert PRODUCTIONS['P1m'].apply(G, Random(0))
-    [clue] = [node for node, data in G.nodes(data=True) if data.get('anchored')]
+    [clue] = [node for node, data in G.nodes(data=True) if data.get('anchored') and data['type'] == 'key']
     for name in ('P1c', 'P2c', 'P3c'):
         PRODUCTIONS[name].apply(G, Random(seed))
     assert access_parent(G, clue) == ['A0']
     assert all(G.nodes[key]['access_mode'] == AccessMode.OPTIONAL for key in G.nodes[G.nodes[clue]['lock']]['keys'])
+
+
+@pytest.mark.parametrize('name', ['P1b', 'P2b', 'P3b'])
+def test_a_trapped_chest_is_never_locked_away(name):
+    G, _ = graph_with_tripwire()
+    assert PRODUCTIONS['P1m'].apply(G, Random(0))
+    assert PRODUCTIONS[name].apply(G, Random(0)) is False, 'the chest is the only closed lock'
 
 
 @pytest.mark.parametrize('name', sorted(PRODUCTIONS))

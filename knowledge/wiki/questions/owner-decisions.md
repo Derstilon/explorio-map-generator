@@ -38,6 +38,11 @@ Some passages are secret from both sides, by chance; the rest only from outside.
 a fail area that has no other way out. In the generator that is a fail area without a one-way way back: the long way
 through a side lock does not count. The chance is one in four (`BOTH_SIDES_CHANCE`, not set by the owner).
 
+### A trapped chest is never moved
+
+No production puts a trapped chest's lock behind a new lock (the chest is `anchored`). A later content step is expected
+to collapse the lock, the inside and the trigger into one realistic trigger.
+
 ### Both areas behind a temporary failable lock lead back
 
 Behind a failable lock that shuts again and has reusable keys (P7c Death trap, P12a Quick Choice), the fail area and the
@@ -107,7 +112,8 @@ chest may go around a Tripwire's trigger (P1m): it is `trapped`, opening it sets
 and nothing else is ever built inside it. Death trap's trap keys stay where they are; a Sequence Lock's trap key is not
 put in a chest, as it only acts when used on its lock. `guarded` is only a mark: placing a
 danger there is the content step's job, and the generator does not read it. A trapped
-chest's clue is never moved: it stays on the way to the chest, even when the chest moves deeper.
+chest's clue is never moved: it stays on the way to the chest, even when the chest moves deeper. *(The chest no longer
+moves, 2026-12-26.)*
 
 ### Failing a Sequence Lock that holds the goal leads the long way round
 

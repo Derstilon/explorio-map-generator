@@ -6,8 +6,9 @@ and rewrites the graph around it. Variants a/b/c insert the new lock in front
 of a new empty area (a), an existing closed lock (b) or an existing key (c).
 Fillers also have a variant d: it moves the entrance of a secret passage from
 the matched area behind the new lock, which is `skippable`: the passage's far end
-is reachable without opening it, so it gets no more keys or clues. A passage never moves into a failable area or behind
-a failable lock, so Death trap has no variant d.
+is reachable without opening it, so it is OPTIONAL and gets no more keys or clues, and the area behind it is FAILABLE:
+nothing needed is ever built there. A passage never moves out of a failable area, or behind a failable lock, so
+Death trap has no variant d.
 
 Numbering follows the product sheet (owner decision 2026-11-26): 4 = Ambush,
 5 = Tripwire. Where the sheet and productions.md disagree on a lock's
@@ -21,7 +22,7 @@ lock, `meta` tunes an existing lock.
 Access: a production's new areas and keys take the access mode (`X` in
 productions.md) of the matched area, lock or key unless the production sets
 one. FAILABLE means two different things: on an area or key, content the player
-can lose access to; on a lock, that the lock itself can be failed. Only P5, P6
+can lose access to or skip past; on a lock, that the lock itself can be failed. Only P5, P6
 and P7 build failable locks. An ordinary lock in failable content (a chest in a
 failable area) is OPTIONAL and keeps its archetype.
 
@@ -56,8 +57,8 @@ the lock and key on the long way from a fail area are guarded, which is their pr
 another lock.
 
 P1m puts a chest around a Tripwire's trigger: the chest is `trapped`, so opening it (with a key of its own, needed for
-nothing else) sets the trigger off. It always comes with a clue, and it is never moved. The area inside the chest is `bait`: no production
-builds in it, so nothing the player needs is ever in there, and it may hold a trap key alone.
+nothing else) sets the trigger off. It always comes with a clue, and it is never moved. The area inside the chest is
+`bait`: no production builds in it, so nothing the player needs is ever in there, and it may hold a trap key alone.
 
 Rare matches: a secret passage into a fail area is unusual, so P9 uses such a match only with RARE_CHANCE.
 """
@@ -208,9 +209,9 @@ def ambush(G, rng, match):
     area = match['area']
     lock = add_lock(G, area, LogicGate.XOR, LockState.OPEN, OpenMode.TEMPORARY, OPTIONAL)
     behind = Access.add_new_access(G, lock, OPTIONAL)
-    # this key reopens the way after the fight; what holds it open on entry and shuts it is not part of the graph
-    G.nodes[Key.add_new_key(G, C, PRIMARY, lock, behind, OPTIONAL)]['guarded'] = True
     move_passage_entrance(G, match, behind)
+    # this key reopens the way after the fight; what holds it open on entry and shuts it is not part of the graph
+    G.nodes[Key.add_new_key(G, C, PRIMARY, lock, behind)]['guarded'] = True
 
 
 def tripwire(G, rng, match):
@@ -260,7 +261,7 @@ def add_secret_passage(G, rng, area, behind):
     """A secret passage both ways; the edge from `area` is its entrance.
 
     Where a one-way way back already leads from `behind` to `area`, it stays as the way out and only the entrance is
-    added. A passage never moves into a failable area or behind a failable lock.
+    added. A passage never moves out of a failable area or behind a failable lock.
     """
     only_way_out = (G.nodes[behind].get('outcome') == 'fail'
                     and not any(mode == 'returns' for _, _, mode in G.out_edges(behind, data='mode')))
@@ -275,9 +276,10 @@ def move_passage_entrance(G, match, new_area):
     """Variant d: rebind the matched passage's entrance from the matched area to new_area."""
     if 'exit' not in match:
         return
-    # the passage's far end is reachable without the lock it moves behind, so that lock gets no more keys or clues
+    # the passage's far end is reachable without the lock it moves behind: nothing needed may depend on opening it
     for lock in G.predecessors(new_area):
-        G.nodes[lock]['skippable'] = True
+        G.nodes[lock].update(skippable=True, access_mode=OPTIONAL)
+    G.nodes[new_area]['access_mode'] = FAILABLE
     area, exit_area = match['area'], match['exit']
     forward, backward = dict(G.edges[area, exit_area]), dict(G.edges[exit_area, area])
     G.remove_edges_from([(area, exit_area), (exit_area, area)])

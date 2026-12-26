@@ -1,5 +1,6 @@
 from random import Random
 
+import networkx as nx
 import pytest
 
 import archetypes
@@ -485,7 +486,6 @@ def test_variant_d_moves_the_passage_entrance_behind_the_new_lock(name):
     assert entrance in areas and access_parent(G, entrance) == [lock]
     assert secret_edges(G) == sorted([(entrance, success), (success, entrance)])
     assert G.edges[entrance, success]['entrance'] and not G.edges[success, entrance]['entrance']
-    assert G.nodes[entrance]['access_mode'] != AccessMode.FAILABLE
 
 
 @pytest.mark.parametrize('name', ['P2d', 'P3d', 'P4d'])
@@ -517,8 +517,45 @@ def test_variant_d_does_not_take_a_passage_by_its_far_end():
 @pytest.mark.parametrize('name', ['P2d', 'P3d', 'P4d'])
 def test_a_passage_never_moves_into_a_failable_area(name):
     G, _ = graph_with_passage()
-    G.nodes['A0']['access_mode'] = AccessMode.FAILABLE  # the new area would inherit FAILABLE
+    G.nodes['A0']['access_mode'] = AccessMode.FAILABLE
     assert PRODUCTIONS[name].apply(G, Random(0)) is False
+
+
+@pytest.mark.parametrize('name', ['P2d', 'P3d', 'P4d'])
+def test_what_is_behind_a_lock_in_front_of_a_passage_entrance_can_be_skipped(name):
+    G, _ = graph_with_passage()
+    before = set(G.nodes)
+    assert PRODUCTIONS[name].apply(G, Random(0))
+    [lock], keys, [behind] = new_nodes(G, before)
+    assert G.nodes[lock]['access_mode'] == AccessMode.OPTIONAL
+    assert G.nodes[behind]['access_mode'] == AccessMode.FAILABLE
+    assert all(G.nodes[key]['access_mode'] == AccessMode.FAILABLE for key in keys if key in G.nodes[behind]['keys'])
+    # what is built there later is just as skippable
+    for seed in range(20):
+        for later in ('P1a', 'P2a', 'P3a'):
+            H = G.copy()
+            for data in (H.nodes[node] for node in H):
+                data.update({field: set(data[field]) for field in ('keys', 'locks') if field in data})
+            before = set(H.nodes)
+            assert PRODUCTIONS[later].apply(H, Random(seed))
+            [new_lock], _, areas = new_nodes(H, before)
+            if access_parent(H, new_lock) == [behind]:
+                assert {H.nodes[area]['access_mode'] for area in areas} == {AccessMode.FAILABLE}
+
+
+@pytest.mark.parametrize('seed', range(100))
+def test_nothing_required_is_behind_a_skippable_lock(seed):
+    G = generate(seed, 40, weights={name: 6 if name in ('P2d', 'P3d', 'P4d', 'P9') else 1 for name in PRODUCTIONS},
+                 environment_biomes=False, encounter_biomes=False)
+    skippable = {node for node, data in G.nodes(data=True) if data.get('skippable')}
+    [start] = [node for node, data in G.nodes(data=True) if data.get('role') == 'start']
+    without = G.subgraph(set(G) - skippable)
+    reachable = nx.descendants(nx.subgraph_view(without, filter_edge=lambda u, v: without.edges[u, v]['mode'] == 'access'),
+                               start)
+    behind = set(without) - reachable - {start}
+    assert all(G.nodes[node]['access_mode'] != AccessMode.REQUIRED for node in behind)
+    assert all(G.nodes[node].get('role') != 'goal' for node in behind)
+    assert all(G.nodes[node]['lock'] in behind | skippable for node in behind if G.nodes[node]['type'] == 'key')
 
 
 def passage_entrances(G):
@@ -532,7 +569,6 @@ def test_no_production_moves_a_passage_into_failable_content(name):
         before = passage_entrances(G)
         PRODUCTIONS[name].apply(G, Random(seed), allow_rare=True)
         for area, _ in passage_entrances(G) - before:
-            assert G.nodes[area]['access_mode'] != AccessMode.FAILABLE
             assert all(G.nodes[lock]['access_mode'] != AccessMode.FAILABLE
                        for lock in G.predecessors(area) if G.nodes[lock]['type'] == 'lock')
 

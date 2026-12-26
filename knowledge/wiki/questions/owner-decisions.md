@@ -49,6 +49,10 @@ key in the success area that leads back to the area before the lock.
 A lock added by P2d, P3d or P4d can always be skipped, as the passage's far end is reachable without opening it. It is
 marked `skippable`, and complexity increase (P8) leaves it alone.
 
+No required content goes behind it: it is treated like a failable node. The lock is OPTIONAL and the area behind it is
+FAILABLE, so objective and trap productions and passage moves skip that area, and what is built there later is FAILABLE
+too. Optional content may still go there.
+
 ### A trapped chest is never moved
 
 No production puts a trapped chest's lock behind a new lock (the chest is `anchored`). A later content step is expected
@@ -170,8 +174,8 @@ lock. Later this should depend on the flavour, see
 ### One name for the area a failed lock leads to: fail area
 
 It replaces "trap area" (P7a) and "killzone" (P7c); the outcome is `fail`. Death trap
-forces the player into its fail area, so P7c adds a one-way back to the area before
-the lock. Sequence lock only opens its fail area, so it needs none.
+forces the player into its fail area, so P7c adds one-way ways back from both
+areas (see below for where they lead). Sequence lock only opens its fail area, so it needs none.
 
 ### Trap keys and clues
 

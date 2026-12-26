@@ -23,7 +23,8 @@ Navigation: [[index|Wiki index]] · [[overview|Vault overview]] · [[hot|Recent 
 ## [2026-12-26] save | Failable locks and chests
 
 - [[wiki/questions/owner-decisions|Owner decisions]]: ways back behind temporary failable locks, trapped chests stay put,
-  locks in front of a passage entrance are `skippable`, and the consumable-key rule (not built).
+  locks in front of a passage entrance are `skippable` with nothing required behind them, and the consumable-key rule
+  (not built).
 
 ## [2026-12-26] save | Proposed: spent key, skipping and intent
 

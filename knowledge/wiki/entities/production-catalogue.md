@@ -100,6 +100,7 @@ Details the diagrams leave open, as implemented:
   same step ([[wiki/questions/owner-decisions|owner decision 2026-12-25]]). P7b is
   a filler.
 - Fillers have a variant d (P2d, P3d, P4d) that moves a secret passage's
-  entrance behind the new lock, which is `skippable` and takes no more keys or clues; a passage never moves into a failable area or
-  behind a failable lock (so Death trap has no variant d), and P9 does not add a
+  entrance behind the new lock, which is `skippable`, OPTIONAL and takes no more keys or clues. The area behind it is
+  FAILABLE, like content the player can lose, so nothing needed is built there; a passage never moves out of a failable
+  area or behind a failable lock (so Death trap has no variant d), and P9 does not add a
   passage again where one was moved away.

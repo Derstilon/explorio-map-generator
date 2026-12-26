@@ -5,9 +5,9 @@ with a key, ...) with find_isomorphisms, picks one match with the seeded RNG
 and rewrites the graph around it. Variants a/b/c insert the new lock in front
 of a new empty area (a), an existing closed lock (b) or an existing key (c).
 Fillers also have a variant d: it moves the entrance of a secret passage from
-the matched area behind the new lock. A fallback passage never moves into a
-failable area or behind a failable lock, so P7cd moves only passages that are
-not fallbacks. A passage that replaced a way back never moves.
+the matched area behind the new lock. A passage never moves into a failable area
+or behind a failable lock, so Death trap has no variant d. A passage that
+replaced a way back never moves.
 
 Numbering follows the product sheet (owner decision 2026-11-26): 4 = Ambush,
 5 = Tripwire. Where the sheet and productions.md disagree on a lock's
@@ -239,13 +239,13 @@ def add_return(G, behind, area):
     G.add_edge(behind, area, mode='returns', **permanence(G, behind))
 
 
-def add_secret_passage(G, area, behind, fallback=True, only_way_back=False):
+def add_secret_passage(G, area, behind, only_way_back=False):
     """A secret passage both ways; the edge from `area` is its entrance.
 
-    A fallback passage never moves into a failable area or behind a failable lock. One that stands in for a way back
+    A passage never moves into a failable area or behind a failable lock. One that stands in for a way back
     (only_way_back) never moves at all: behind another lock, it would not lead back any more.
     """
-    shared = {'mode': 'secret', 'fallback': fallback, 'found_from': behind, **permanence(G, behind)}
+    shared = {'mode': 'secret', 'found_from': behind, **permanence(G, behind)}
     if only_way_back:
         shared['only_way_back'] = True
     G.add_edge(area, behind, entrance=True, **shared)
@@ -274,17 +274,6 @@ def passage_pattern(**area_conditions) -> nx.DiGraph:
     pattern.add_edge('area', 'exit', mode='secret', entrance=True, only_way_back=lambda only: not only)
     pattern.add_edge('exit', 'area', mode='secret')
     return pattern
-
-
-def passage_may_enter(target_access):
-    """`requires` for variant d: a fallback passage may not move behind a failable lock.
-
-    target_access(G, match) gives the access mode of the lock the production adds; the area behind a failable lock
-    is content the player can lose, whatever its own access mode.
-    """
-    def check(G, match):
-        return not (G.edges[match['area'], match['exit']]['fallback'] and target_access(G, match) == FAILABLE)
-    return check
 
 
 AREA_PASSAGE = passage_pattern()
@@ -381,10 +370,9 @@ def death_trap(G, rng, match):
     lock = add_lock(G, area, LogicGate.NOR, LockState.CLOSED, OpenMode.TEMPORARY, FAILABLE)
     add_trap_key(G, R, lock, area, OPTIONAL)
     Key.add_new_key(G, R, CLUE, lock, area, OPTIONAL)
-    success, fail = two_outcomes(G, area, lock, ('success', OPTIONAL), ('fail', FAILABLE))
+    _, fail = two_outcomes(G, area, lock, ('success', OPTIONAL), ('fail', FAILABLE))
     # failing forces the player in, so there has to be a way out to retry
     add_return(G, fail, area)
-    move_passage_entrance(G, match, success)
 
 
 def primary_key(G, lock):
@@ -589,19 +577,19 @@ PRODUCTION_LIST = [
                ANY_AREA, gate),
     Production('P2b', '2', 'filler', 'Gate: put an existing closed lock behind a gate', MOVABLE_LOCK, gate),
     Production('P2c', '2', 'filler', 'Gate: put an existing key behind a gate', AREA_KEY, gate),
-    Production('P2d', '2', 'filler', 'Gate: move a secret passage entrance behind a gate', AREA_PASSAGE, gate,
-               passage_may_enter(area_access)),
+    Production('P2d', '2', 'filler', 'Gate: move a secret passage entrance behind a gate', SAFE_AREA_PASSAGE,
+               gate),
     Production('P3a', '3', 'filler', 'Decision: an OR lock with a clue and a consumable key (two in required content), '
                'new area', ANY_AREA, decision),
     Production('P3b', '3', 'filler', 'Decision: put an existing closed lock behind a decision',
                MOVABLE_LOCK, decision),
     Production('P3c', '3', 'filler', 'Decision: put an existing key behind a decision', AREA_KEY, decision),
-    Production('P3d', '3', 'filler', 'Decision: move a secret passage entrance behind a decision', AREA_PASSAGE,
-               decision, passage_may_enter(area_access)),
+    Production('P3d', '3', 'filler', 'Decision: move a secret passage entrance behind a decision',
+               SAFE_AREA_PASSAGE, decision),
     Production('P4', '4', 'filler', 'Ambush: an open XOR lock whose consumable key lies in the ambush area',
                SAFE_AREA, ambush),
     Production('P4d', '4', 'filler', 'Ambush: move a secret passage entrance into a new ambush area',
-               SAFE_AREA_PASSAGE, ambush, passage_may_enter(lambda G, match: OPTIONAL)),
+               SAFE_AREA_PASSAGE, ambush),
     Production('P5', '5', 'filler', 'Tripwire: an open failable NOR lock with a trap key beside another key; '
                'the area behind returns to the area before it', SAFE_AREA, tripwire, beside_a_key),
     Production('P6', '6', 'filler', 'Tool assist: a failable temporary OR lock with a consumable key in front and a spare behind',
@@ -617,9 +605,6 @@ PRODUCTION_LIST = [
     Production('P7c', '7c', 'filler', 'Death trap: a failable NOR lock with a trap key beside another key and a clue, '
                'in front of a success area and a fail area that returns to the area before it', SAFE_AREA, death_trap,
                beside_a_key),
-    Production('P7cd', '7c', 'filler', 'Death trap: move a secret passage entrance (not a fallback) into a new '
-               'success area', SAFE_AREA_PASSAGE, death_trap,
-               both(passage_may_enter(lambda G, match: FAILABLE), beside_a_key)),
     Production('P12a', '12a', 'objective', 'Quick choice: the goal moves behind a choice of two that can be retried: a '
                'wrong pick drops into a fail area that returns', SAFE_AREA_WITH_GOAL, quick_choice),
     Production('P12b', '12b', 'objective', 'Cipher: the goal moves behind a choice of two made once; the fail area '

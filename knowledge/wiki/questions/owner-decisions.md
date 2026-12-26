@@ -32,6 +32,12 @@ or [[wiki/questions/scope-and-open-questions|Scope and open questions]].
 
 ## 2026-12-26
 
+### Death trap has no variant d
+
+No production ever made a passage that was not a fallback, so P7cd never
+applied. P7cd and the `fallback` flag are removed: no secret passage moves into
+a failable area or behind a failable lock.
+
 ### The ambush key is the one that opens
 
 The key in the ambush area opens the way again after the fight. What holds the way
@@ -170,7 +176,7 @@ passage from the matched area behind the filler's new lock, so a passage such as
 P7a's no longer starts in the first area. A passage that has to stay
 non-failable (a fallback, like P7a's and P9's) can't move into a failable area
 or behind a failable lock, so P7cd (Death trap, a failable lock) moves only
-passages that are not fallbacks;
+passages that are not fallbacks *(P7cd was removed on 2026-12-26)*;
 fillers whose new area is always failable (Tripwire, Tool assist, Gambit) have
 no variant d.
 

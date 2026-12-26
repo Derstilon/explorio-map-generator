@@ -86,6 +86,11 @@ GRAPHS = {
                                         side_lock=('A2', 'A1', 'on_line', 'guarded')),
     'disarm-key': graph([A0, L1, area('A1', outcome='fail')], [key('K1', 'A1', 'disarm key', added=True)],
                         [('returns', 'A1', 'A0', False)]),
+    'two-lock-bypass': graph([A0, L1, A1, lock('L2'), A2], [key('K1', 'A0', added=True, guarded=True)],
+                             side_lock=('A0', 'A2', 'guarded')),
+    'return-shortcut': one_lock(key('K1', 'A0'), key('K2', 'A1', added=True), side_lock=('A0', 'A1')),
+    'far-end-drop': graph([A0, L1, A1, lock('L2'), A2, lock('L3'), area('A3')], [key('K1', 'A3', added=True)],
+                          side_lock=('A3', 'A0')),
     # read from the middle: the key in A0 holds the shortcut to A1 open, and the new lock next to it wants it too
     'borrowed-key': graph([A1, lock('L1', 'open shortcut'), A0, lock('L2', 'new LOCK', added=True),
                            area('A2', added=True)], [key('K1', 'A0', 'holds it open')]),

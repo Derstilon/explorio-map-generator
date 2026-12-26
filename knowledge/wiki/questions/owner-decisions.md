@@ -72,6 +72,14 @@ An OR lock with another working key has none of its keys spent.
 
 A note takes the key's place and tells that it was already used.
 
+### A far-end drop is one-way or stays open, by the seed
+
+The seed picks between a one-way drop and a way open in both directions (P16).
+
+### A return shortcut stays open both ways
+
+Once opened, the way of a Return shortcut (P15) is open in both directions.
+
 ### Spent keys are as frequent as other complexities
 
 P13 has the same weight as other productions and is not a rare match.

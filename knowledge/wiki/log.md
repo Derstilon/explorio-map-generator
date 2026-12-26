@@ -26,6 +26,10 @@ Navigation: [[index|Wiki index]] · [[overview|Vault overview]] · [[hot|Recent 
   locks in front of a passage entrance are `skippable` with nothing required behind them, and the consumable-key rule
   (not built).
 
+## [2026-12-26] save | Skips built
+
+- [[wiki/concepts/lock-complexities|Lock complexities]]: the Two-lock bypass (P14), Return shortcut (P15) and Far-end drop (P16) are built.
+
 ## [2026-12-26] save | Spent key and intent built
 
 - [[wiki/concepts/lock-complexities|Lock complexities]]: Spent key (P13) and node intent are built; skipping stays proposed.

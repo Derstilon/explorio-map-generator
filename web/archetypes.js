@@ -58,7 +58,9 @@ const VALUE_LABELS = {
   ...Object.fromEntries(Object.entries(SHAPES).map(([shape, [name]]) => [shape, name])),
   // a single graph's tag also names its connections (graph_shape); the groups don't
   'one-area-secret': 'One area, secret passage', 'two-areas-secret': 'Two areas, secret passage',
-  'two-areas-bypass': 'Two areas, side lock', 'two-areas-bypass-secret': 'Two areas, side lock and secret passage',
+  'one-area-bypass': 'One area, side lock', 'two-areas-bypass': 'Two areas, side lock',
+  'two-areas-bypass-secret': 'Two areas, side lock and secret passage',
+  'two-areas-bypass-returns': 'Two areas, side lock and one-way back',
   'two-areas-returns-secret': 'Two areas, one-way back and secret passage',
   'one-area-returns': 'One area, one-way back', 'two-areas-returns': 'Two areas, one-way back',
 };
@@ -67,6 +69,9 @@ const META_EFFECTS = {
   P8: 'adds a key', P9: 'adds a secret passage',
   P11: 'adds a key that disarms the trap to the fail area',
   P13: 'shows its key as already used, so the lock stands open',
+  P14: 'adds a guarded side lock past two locks',
+  P15: 'adds a side lock as a shortcut, with its key behind the lock',
+  P16: 'adds a side lock from a deep area back to a hub',
 };
 const GROUPS = {
   enclose: 'Enclosing: a new lock goes in front of something',

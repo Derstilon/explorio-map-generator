@@ -56,18 +56,19 @@ function planLayout({ nodes, edges }) {
   };
 }
 
-// Two locks in a row (only the complexity schematics have them): area, lock, area, lock, area, left to right. The
-// first lock is at the origin, and the middle circle holds its marker in the middle.
+// Locks in a row (only the complexity schematics have them): area, lock, area, lock, area, and so on, left to right. The
+// first lock is at the origin, and each middle circle holds its marker in the middle.
 function chainLayout({ nodes, edges }) {
   const byId = Object.fromEntries(nodes.map((node) => [node.id, node]));
-  const access = edges.filter((edge) => edge.mode === 'access' && byId[edge.target].type !== 'key');
+  // a side lock is drawn as a passage, not as part of the row
+  const access = edges.filter((edge) => edge.mode === 'access' && byId[edge.target].type !== 'key'
+    && !byId[edge.source].bypass && !byId[edge.target].bypass);
   const into = (id) => byId[access.find((edge) => edge.target === id)?.source];
   const from = (id) => byId[access.find((edge) => edge.source === id)?.target];
-  const locks = nodes.filter((node) => node.type === 'lock' && !node.bypass);
-  const first = locks.find((node) => !into(into(node.id).id));
-  const middle = from(first.id);
-  const second = from(middle.id);
+  const row = [nodes.find((node) => node.type === 'lock' && !node.bypass && !into(into(node.id).id))];
+  while (from(from(row.at(-1).id).id)) row.push(from(from(row.at(-1).id).id));
   const half = 130;
+  const end = 2 * half * (row.length - 1);
   const circle = (area, centre, radius, marker) => ({
     area, centre, radius, marker,
     // at most two keys: one on top of the circle, one at the bottom
@@ -77,11 +78,14 @@ function chainLayout({ nodes, edges }) {
     }),
   });
   return {
-    locks: [{ node: first, x: 0 }, { node: second, x: 2 * half }],
+    locks: row.map((node, index) => ({ node, x: 2 * half * index })),
     circles: [
-      circle(into(first.id), { x: -PLAN.front, y: 0 }, PLAN.front, { x: -2 * PLAN.front, y: 0 }),
-      circle(middle, { x: half, y: 0 }, half, { x: half, y: 0 }),
-      circle(from(second.id), { x: 2 * half + PLAN.behind, y: 0 }, PLAN.behind, { x: 2 * (half + PLAN.behind), y: 0 }),
+      circle(into(row[0].id), { x: -PLAN.front, y: 0 }, PLAN.front, { x: -2 * PLAN.front, y: 0 }),
+      ...row.slice(1).map((node, index) => {
+        const centre = { x: 2 * half * index + half, y: 0 };
+        return circle(into(node.id), centre, half, centre);
+      }),
+      circle(from(row.at(-1).id), { x: end + PLAN.behind, y: 0 }, PLAN.behind, { x: end + 2 * PLAN.behind, y: 0 }),
     ],
   };
 }

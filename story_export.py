@@ -6,7 +6,7 @@ Export schema `explorio.story-graph.v1`:
   "seed": int,
   "params": {"steps": int, "weights": {name: number}, "environment_biomes": bool, "encounter_biomes": bool},
   "nodes": [{"id": str, "type": "access"|"lock"|"key", <attributes>}],
-  "edges": [{"source": str, "target": str, "mode": "access"|"unlocks"|"returns"|"secret"}]
+  "edges": [{"source": str, "target": str, "mode": "access"|"unlocks"|"returns"|"secret", <attributes>}]
 }
 Edge mode `access`: the source makes the target reachable (a physical
 connection). Edge mode `unlocks`: the key opens the lock (logic only).
@@ -23,8 +23,13 @@ edge to the trap's lock, but it is not an input of its gate and does not open it
 A lock or a key with `anchored`: true is never moved by a later production. A lock with `skippable`: true stands in
 front of a secret passage's entrance: the passage leads to an area that is reachable without opening it. The area behind
 such a lock has `access_mode` FAILABLE: the player can skip past it, so nothing needed is there.
-`intent` says why a node is there: `spent` on a clue that shows a key of its lock was already used. Such a lock is
-OPEN when it needs no other key, and keeps the `archetype` it had before.
+`intent` says why a node or edge is there: `spent` on a clue that shows a key of its lock was already used. Such a lock
+is OPEN when it needs no other key, and keeps the `archetype` it had before.
+A skip is a way past locks: a `bypass` lock with one key, never needed and safe to take. The lock, the key and the two
+`access` edges into and out of the lock carry the same `intent` and `skip` (the lock's id). `intent` is `bypass`: a
+guarded way past two locks in a row; `return`: a shortcut past a costly lock, with its key behind that lock;
+`drop`: a way between a deep area and an early hub, with its key in the deep area. A `drop` lock stands in the hub and stays open both ways, or carries `one_way`: true,
+stands in the deep area and only leads to the hub.
 `enc_biome` and `intent` together hold at most four entries per node.
 A key or a lock with `guarded`: true has a danger around getting to it. A lock with `trapped`: true
 (a mimic, an alarm chest) sets off the trigger inside it when opened; the area inside it carries `bait`: true.
@@ -44,7 +49,7 @@ from main import ARCHETYPES, PRODUCTIONS, generate
 
 SCHEMA = 'explorio.story-graph.v1'
 HIDDEN_ATTRIBUTES = {'image', 'label'}
-EDGE_ATTRIBUTES = ('mode', 'permanent', 'found_from', 'secret_from')
+EDGE_ATTRIBUTES = ('mode', 'permanent', 'found_from', 'secret_from', 'intent', 'skip')
 
 
 def plain(value):

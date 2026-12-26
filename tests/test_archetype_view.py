@@ -87,22 +87,29 @@ def test_an_archetype_lists_every_different_graph_core_first(drawn):
                  for id, archetype in drawn.items()}
     assert described == {
         'locked-chest': [(['P1a', 'P1c'], None, [], 'one-area'), (['P1a', 'P1c'], 'P8', [], 'one-area'),
-                         (['P1a', 'P1c'], 'P13', [], 'one-area')],
-        'gate-lock': [(['P2a', 'P2c'], None, [], 'one-area')],
-        'pick-your-poison': [(['P3a', 'P3c'], None, ['clue'], 'one-area'), (['P3a', 'P3c'], None, [], 'one-area')],
-        'ambush-at-the-gate': [(['P4'], None, [], 'one-area'), (['P4'], 'P8', [], 'one-area')],
+                         (['P1a', 'P1c'], 'P13', [], 'one-area'), (['P1a', 'P1c'], 'P15', [], 'one-area-bypass')],
+        'gate-lock': [(['P2a', 'P2c'], None, [], 'one-area'), (['P2a', 'P2c'], 'P15', [], 'one-area-bypass')],
+        'pick-your-poison': [(['P3a', 'P3c'], None, ['clue'], 'one-area'), (['P3a', 'P3c'], None, [], 'one-area'),
+                             (['P3a', 'P3c'], 'P15', [], 'one-area-bypass')],
+        'ambush-at-the-gate': [(['P4'], None, [], 'one-area'), (['P4'], 'P8', [], 'one-area'),
+                               (['P4'], 'P15', [], 'one-area-bypass')],
         'tripwire-trap': [(['P5'], None, [], 'one-area-returns'),
                           (['P5'], 'P8', [], 'one-area-returns')],
-        'tool-assist': [(['P6'], None, [], 'one-area'), (['P6'], 'P9', [], 'one-area-secret')],
+        'tool-assist': [(['P6'], None, [], 'one-area'), (['P6'], 'P9', [], 'one-area-secret'),
+                        (['P6'], 'P15', [], 'one-area-bypass')],
         'sequence-lock': [(['P7a'], None, ['bypass'], 'two-areas'), (['P7a'], None, [], 'two-areas-bypass'),
                           (['P7ao'], None, [], 'two-areas-returns'), (['P7a'], 'P9', [], 'two-areas-bypass-secret'),
-                          (['P7ao'], 'P9', [], 'two-areas-returns-secret')],
-        'gambit-puzzle': [(['P7b'], None, [], 'two-areas'), (['P7b'], 'P9', [], 'two-areas-secret')],
+                          (['P7ao'], 'P9', [], 'two-areas-returns-secret'),
+                          (['P7ao'], 'P15', [], 'two-areas-bypass-returns')],
+        'gambit-puzzle': [(['P7b'], None, [], 'two-areas'), (['P7b'], 'P9', [], 'two-areas-secret'),
+                          (['P7b'], 'P15', [], 'two-areas-bypass')],
         'death-trap': [(['P7c'], None, ['clue'], 'two-areas-returns'),
                        (['P7c'], None, [], 'two-areas-returns'),
                        (['P7c'], 'P8', [], 'two-areas-returns'), (['P7c'], 'P9', [], 'two-areas-returns-secret'),
-                       (['P7c'], 'P11', [], 'two-areas-returns')],
-        'quick-choice': [(['P12a'], None, [], 'two-areas-returns'), (['P12a'], 'P9', [], 'two-areas-returns-secret')],
+                       (['P7c'], 'P11', [], 'two-areas-returns'),
+                       (['P7c'], 'P15', [], 'two-areas-bypass-returns')],
+        'quick-choice': [(['P12a'], None, [], 'two-areas-returns'), (['P12a'], 'P9', [], 'two-areas-returns-secret'),
+                         (['P12a'], 'P15', [], 'two-areas-bypass-returns')],
         'cipher': [(['P12b'], None, ['bypass', 'clue'], 'two-areas'), (['P12b'], None, [], 'two-areas-bypass'),
                    (['P12b'], 'P9', [], 'two-areas-bypass-secret')],
     }
@@ -125,5 +132,5 @@ def test_created_by_names_the_productions_that_add_the_lock(listed):
 
 def test_a_locked_chest_needs_the_key_complexity_increase_adds(listed):
     one, more = ([node['key_type'] for node in entry['graph']['nodes'] if node['type'] == 'key']
-                 for entry in listed['locked-chest']['graphs'] if entry['then'] != 'P13')
+                 for entry in listed['locked-chest']['graphs'] if entry['then'] in (None, 'P8'))
     assert (one, more) == (['PRIMARY'], ['PRIMARY', 'PRIMARY'])

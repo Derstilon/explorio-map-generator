@@ -8,6 +8,7 @@ import complexities
 from archetype_view import archetype_list, complexity_list
 from complexity_graphs import GRAPHS
 from lock_and_key_productions import PRODUCTIONS
+from lock_and_key_productions.rules import steps_back
 from main import generate
 from nodes import KeyType
 
@@ -16,6 +17,7 @@ COMPLEXITIES = complexities.load(CATALOGUE, PRODUCTIONS)
 IMPLEMENTED = {id: entry for id, entry in COMPLEXITIES.items() if entry.status == 'implemented'}
 # enough for every production to meet everything it can be done to
 SEEDS, STEPS = range(800), 25
+SKIPS = {'bypass': 'two-lock-bypass', 'return': 'return-shortcut', 'drop': 'far-end-drop'}
 
 
 def areas_of(G, node):
@@ -28,6 +30,16 @@ def target(G, lock):
         return 'side-lock'
     archetype = archetypes.lock_archetype(CATALOGUE, G, lock)
     return archetype and archetype.id
+
+
+def skipped_locks(G, skip):
+    """The locks a skip is made for: the two in front of where a bypass leads, or the one in front of a key's area."""
+    if G.nodes[skip]['intent'] == 'bypass':
+        [area] = [s for s in G.successors(skip) if G.nodes[s]['type'] == 'access']
+        return [lock for lock, _, _ in steps_back(G, area)[:2]]
+    [key] = G.nodes[skip]['keys']
+    [area] = areas_of(G, key)
+    return [steps_back(G, area)[0][0]]
 
 
 def effects(before, G):
@@ -43,6 +55,9 @@ def effects(before, G):
     for lock in new_locks:
         if G.nodes[lock].get('guarded'):
             found.append(('guarded-approach', target(G, lock)))
+        if 'skip' in G.nodes[lock]:
+            found += [(SKIPS[G.nodes[lock]['intent']], target(G, skipped)) for skipped in skipped_locks(G, lock)]
+            continue
         if G.nodes[lock].get('bypass'):
             if removed_passages:
                 found.append(('side-lock-instead-of-passage', 'secret-passage'))

@@ -1,4 +1,4 @@
-"""Graph-grammar productions: P1–P9 from productions.md, P10–P13 from the owner's later decisions.
+"""Graph-grammar productions: P1–P9 from productions.md, P10–P16 from the owner's later decisions.
 
 Each production matches a small pattern (an area, an area with a lock, an area
 with a key, ...) with find_isomorphisms, picks one match with the seeded RNG
@@ -49,7 +49,16 @@ P13 turns a key, wherever it lies, into a note in its place telling that it was 
 a closed, permanent AND or OR lock that cannot be failed; the lock opens when it needs no other key. The lock keeps its
 archetype and takes no more keys, and the note is `anchored`: it stays where the key was.
 
-An `intent` tells later layers why a node is there. It is set on the node alone and never spreads.
+A skip is a way past locks: a side lock with one reusable key, added without moving anything. It is never needed and
+nothing is lost by taking it. Its lock, key and two access edges share an `intent` and the lock's id in `skip`; lock and
+key are `anchored`. P14 puts a guarded one (`bypass`) past two closed locks in a row that cannot be failed.
+P15 puts one (`return`) beside a lock that is costly to pass again, with its key behind that lock; once opened it stays
+open both ways.
+P16 leads from a deep area back to a hub at least three locks above it (`drop`), its key in the deep area. By the seed it
+either stays open both ways or is `one_way`: the side lock stands in the deep area and opens to the hub. One-way only
+where the player can get down again: every lock on the way stays open or uses up no key, and no area is a fail area.
+
+An `intent` tells later layers why a node is there. It is set on its node or edge alone and never spreads.
 
 Required content gets a choice of two (P12a, P12b) only where a wrong pick cannot lose the goal: it can be retried, or
 the fail area leads on. Such a lock and its right key are `anchored`: no production moves them apart.
@@ -327,6 +336,111 @@ def add_bypass(G, outer, inner, *key_areas):
         Key.add_new_key(G, R, PRIMARY, lock, side)
     Access.recompute_depths(G)
     return lock
+
+
+def add_skip(G, intent, outer, inner, key_area) -> str:
+    """A way past locks from `outer` to `inner`, through a side lock whose only key lies in key_area."""
+    lock = add_bypass(G, outer, inner, key_area)
+    [key] = G.nodes[lock]['keys']
+    for data in (G.nodes[lock], G.nodes[key], G.edges[outer, lock], G.edges[lock, inner]):
+        data.update(intent=intent, skip=lock)
+    G.nodes[lock]['anchored'] = G.nodes[key]['anchored'] = True
+    return lock
+
+
+def steps_back(G, area) -> list:
+    """The locks passed on the way to an area, nearest first: (lock, area behind it, area it stands in)."""
+    steps = []
+    while True:
+        [lock] = [p for p in G.predecessors(area) if G.nodes[p]['type'] == 'lock' and not G.nodes[p].get('bypass')]
+        fronts = [p for p in G.predecessors(lock) if G.nodes[p]['type'] == 'access']
+        if not fronts:  # the entrance
+            return steps
+        steps.append((lock, area, fronts[0]))
+        area = fronts[0]
+
+
+def skip_leads_to(G, area) -> bool:
+    return any(G.nodes[lock].get('bypass') for lock in G.predecessors(area))
+
+
+def two_locks_in_a_row(G, match):
+    """Both closed and not failable, so that no choice or risk is got around. A trapped chest has nothing to skip to."""
+    far = match['area']
+    steps = steps_back(G, far)[:2]
+    return (len(steps) == 2
+            and all(G.nodes[lock]['lock_state'] == LockState.CLOSED and G.nodes[lock]['access_mode'] != FAILABLE
+                    and not G.nodes[lock].get('trapped') for lock, _, _ in steps)
+            and not skip_leads_to(G, far) and not G.has_edge(steps[1][2], far))
+
+
+def two_lock_bypass(G, rng, match):
+    far = match['area']
+    near = steps_back(G, far)[1][2]
+    lock = add_skip(G, 'bypass', near, far, near)
+    [key] = G.nodes[lock]['keys']
+    G.nodes[lock]['guarded'] = G.nodes[key]['guarded'] = True
+
+
+def costly_to_pass_again(G, lock, front) -> bool:
+    """It shuts again, a key is used up, or a key has to be fetched from another area."""
+    inputs = [key for key in G.nodes[lock]['keys']
+              if G.nodes[key]['key_type'] != CLUE and not G.nodes[key].get('trap') and not G.nodes[key].get('disarms')]
+    return (G.nodes[lock]['open_mode'] == OpenMode.TEMPORARY
+            or any(G.nodes[key]['reusability'] == C or key not in G.nodes[front]['keys'] for key in inputs))
+
+
+def worth_a_shortcut(G, match):
+    """Behind a costly lock, with no other way in yet. Not a fail area, which nobody wants to get back to, nor the
+    inside of a trapped chest."""
+    steps = steps_back(G, match['area'])
+    if not steps:
+        return False
+    lock, behind, front = steps[0]
+    return (costly_to_pass_again(G, lock, front) and G.nodes[behind].get('outcome') != 'fail'
+            and not G.nodes[lock].get('trapped') and not skip_leads_to(G, behind) and not G.has_edge(front, behind))
+
+
+def return_shortcut(G, rng, match):
+    behind = match['area']
+    add_skip(G, 'return', steps_back(G, behind)[0][2], behind, behind)
+
+
+def drop_hub(G, deep):
+    """The earliest hub (an area with two or more locks, not a fail area) at least three locks above `deep`, and whether
+    the player can get from it down to `deep` again. None without such a hub."""
+    steps = steps_back(G, deep)
+    hubs = [(passed, front) for passed, (_, _, front) in enumerate(steps, start=1)
+            if passed >= 3 and G.nodes[front].get('outcome') != 'fail'
+            and sum(not G.nodes[lock].get('bypass') for lock in G.nodes[front]['locks']) >= 2]
+    if not hubs:
+        return None
+    passed, hub = hubs[-1]
+    again = all(G.nodes[behind].get('outcome') != 'fail'
+                and (G.nodes[lock]['open_mode'] == OpenMode.PERMANENT
+                     or not any(G.nodes[key]['reusability'] == C and G.nodes[key]['key_type'] != CLUE
+                                and not G.nodes[key].get('trap') for key in G.nodes[lock]['keys']))
+                for lock, behind, _ in steps[:passed])
+    return hub, again
+
+
+def worth_a_drop(G, match):
+    """Deep enough, with no skip in or out of the area yet. Not from a fail area, which a way open both ways would lead
+    back into."""
+    deep = match['area']
+    found = drop_hub(G, deep)
+    return (found is not None and G.nodes[deep].get('outcome') != 'fail' and not skip_leads_to(G, deep)
+            and not G.has_edge(found[0], deep)
+            and not any(G.nodes[lock].get('bypass') for lock in G.nodes[deep]['locks']))
+
+
+def far_end_drop(G, rng, match):
+    deep = match['area']
+    hub, again = drop_hub(G, deep)
+    if again and rng.random() < .5:
+        G.nodes[add_skip(G, 'drop', deep, hub, deep)]['one_way'] = True
+    else:
+        add_skip(G, 'drop', hub, deep, deep)
 
 
 def add_long_way(G, fail, success):
@@ -650,5 +764,11 @@ PRODUCTION_LIST = [
     Production('P13', '13', 'meta', 'Spent key: a key of a permanent AND or OR lock becomes a note telling it was '
                'already used; a lock that needs no other key is open', area_with('key', key_type=PRIMARY, trap=lambda trap: not trap),
                spend_key, can_be_spent),
+    Production('P14', '14', 'meta', 'Two-lock bypass: a guarded side lock with a guarded key leads past two closed locks '
+               'in a row', ANY_AREA, two_lock_bypass, two_locks_in_a_row),
+    Production('P15', '15', 'meta', 'Return shortcut: a key behind a lock that is costly to pass again opens a side lock '
+               'that stays open', ANY_AREA, return_shortcut, worth_a_shortcut),
+    Production('P16', '16', 'meta', 'Far-end drop: a side lock opened from a deep area leads back to an early hub, one way '
+               'or for good', ANY_AREA, far_end_drop, worth_a_drop),
 ]
 PRODUCTIONS = {production.name: production for production in PRODUCTION_LIST}

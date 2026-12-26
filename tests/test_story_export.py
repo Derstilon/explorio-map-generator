@@ -69,7 +69,7 @@ def test_edges_carry_what_the_schema_says_about_ways_back():
     G = nx.DiGraph()
     G.add_edge('L1', 'A1', mode='access')
     G.add_edge('A1', 'A0', mode='returns', permanent=True)
-    G.add_edge('A0', 'A1', mode='secret', found_from='A1', permanent=True, fallback=True, entrance=True)
+    G.add_edge('A0', 'A1', mode='secret', found_from='A1', permanent=True, entrance=True)
 
     assert graph_to_json(G)['edges'] == [
         {'source': 'L1', 'target': 'A1', 'mode': 'access'},

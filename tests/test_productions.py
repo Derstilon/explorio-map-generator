@@ -379,7 +379,7 @@ def test_an_optional_sequence_lock_has_one_way_ways_back_and_no_way_from_fail_to
     assert access_children(G, fail) == []
 
 
-@pytest.mark.parametrize('name', ['P2d', 'P3d', 'P4d', 'P7cd'])
+@pytest.mark.parametrize('name', ['P2d', 'P3d', 'P4d'])
 @pytest.mark.parametrize('steps', [('P6', 'P9c'), ('P7c', 'P9b')])
 def test_a_passage_that_replaced_a_way_back_never_moves(steps, name):
     G = base_graph()
@@ -465,16 +465,9 @@ def graph_with_passage():
     return G, behind
 
 
-def drop_fallback(G, area, exit_area):
-    for edge in ((area, exit_area), (exit_area, area)):
-        G.edges[edge]['fallback'] = False
-
-
-@pytest.mark.parametrize('name', ['P2d', 'P3d', 'P4d', 'P7cd'])
+@pytest.mark.parametrize('name', ['P2d', 'P3d', 'P4d'])
 def test_variant_d_moves_the_passage_entrance_behind_the_new_lock(name):
     G, success = graph_with_passage()
-    if name == 'P7cd':
-        drop_fallback(G, 'A0', success)  # the death trap's lock is failable, so it takes no fallback passage
     before = set(G.nodes)
     assert PRODUCTIONS[name].apply(G, Random(0))
     [lock], _, areas = new_nodes(G, before)
@@ -488,22 +481,43 @@ def test_variant_d_moves_the_passage_entrance_behind_the_new_lock(name):
 def test_variant_d_needs_a_passage_entrance_in_the_area():
     G = base_graph()
     assert PRODUCTIONS['P2d'].apply(G, Random(0)) is False
-    G, success = graph_with_passage()
-    G.remove_edges_from([('A0', success)])
-    assert PRODUCTIONS['P2d'].apply(G, Random(0)) is False, 'the exit end is not an entrance'
 
 
-def test_a_fallback_passage_never_moves_into_a_failable_area():
-    G, success = graph_with_passage()
-    G.nodes['A0']['access_mode'] = AccessMode.FAILABLE  # P2d's new area would inherit FAILABLE
+def test_variant_d_does_not_take_a_passage_by_its_far_end():
+    G, behind = graph_with_passage()
+    # only the far end is in an area variant d accepts
+    G.nodes['A0']['access_mode'] = AccessMode.FAILABLE
+    G.nodes[behind]['access_mode'] = AccessMode.OPTIONAL
     assert PRODUCTIONS['P2d'].apply(G, Random(0)) is False
-    drop_fallback(G, 'A0', success)
-    assert PRODUCTIONS['P2d'].apply(G, Random(0)), 'a passage that is not a fallback may move'
 
 
-def test_a_fallback_passage_never_moves_behind_a_failable_lock():
-    G, success = graph_with_passage()
-    assert PRODUCTIONS['P7cd'].apply(G, Random(0)) is False, 'the death trap\'s lock is failable'
+def test_a_secret_way_in_also_takes_a_passage_from_a_failable_area():
+    G, _ = graph_with_passage()
+    G.nodes['A0']['access_mode'] = AccessMode.FAILABLE  # variant d would not take it, but P10 moves nothing deeper
+    assert PRODUCTIONS['P10'].apply(G, Random(0))
+
+
+@pytest.mark.parametrize('name', ['P2d', 'P3d', 'P4d'])
+def test_a_passage_never_moves_into_a_failable_area(name):
+    G, _ = graph_with_passage()
+    G.nodes['A0']['access_mode'] = AccessMode.FAILABLE  # the new area would inherit FAILABLE
+    assert PRODUCTIONS[name].apply(G, Random(0)) is False
+
+
+def passage_entrances(G):
+    return {(u, v) for u, v in secret_edges(G) if G.edges[u, v]['entrance']}
+
+
+@pytest.mark.parametrize('name', sorted(PRODUCTIONS))
+def test_no_production_moves_a_passage_into_failable_content(name):
+    for seed in range(20):
+        G, _ = graph_with_passage()
+        before = passage_entrances(G)
+        PRODUCTIONS[name].apply(G, Random(seed), allow_rare=True)
+        for area, _ in passage_entrances(G) - before:
+            assert G.nodes[area]['access_mode'] != AccessMode.FAILABLE
+            assert all(G.nodes[lock]['access_mode'] != AccessMode.FAILABLE
+                       for lock in G.predecessors(area) if G.nodes[lock]['type'] == 'lock')
 
 
 def test_failure_decrease_does_not_add_a_passage_again_after_its_entrance_moved():

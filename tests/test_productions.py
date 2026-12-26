@@ -606,14 +606,6 @@ def test_a_trapped_chests_clue_is_never_moved_away(seed):
     assert all(G.nodes[key]['access_mode'] == AccessMode.OPTIONAL for key in G.nodes[G.nodes[clue]['lock']]['keys'])
 
 
-def test_a_guarded_lock_keeps_its_mark_when_it_is_moved():
-    G = base_graph()
-    assert PRODUCTIONS['P1a'].apply(G, Random(0))
-    G.nodes['L1']['guarded'] = True
-    assert PRODUCTIONS['P1b'].apply(G, Random(0))
-    assert G.nodes['L1'].get('guarded') and not G.nodes['L2'].get('guarded')
-
-
 @pytest.mark.parametrize('name', sorted(PRODUCTIONS))
 def test_nothing_is_built_inside_a_trapped_chest(name):
     G, _ = graph_with_tripwire()
@@ -646,22 +638,37 @@ def test_a_trapped_chest_gets_no_more_keys():
     assert G.nodes['L2']['keys'] == keys
 
 
-def test_the_guard_of_a_locked_away_key_moves_to_its_lock():
+# the seed graph's area is required, so a Decision there offers two keys
+@pytest.mark.parametrize('name, guarded', [('P3a', 2), ('P4', 1), ('P4d', 1)])
+def test_consumable_keys_of_a_decision_and_an_ambush_are_guarded(name, guarded):
+    G = graph_with_passage()[0] if name == 'P4d' else base_graph()
+    before = set(G.nodes)
+    assert PRODUCTIONS[name].apply(G, Random(0))
+    keys = [G.nodes[key] for key in set(G.nodes) - before if G.nodes[key].get('guarded')]
+    assert len(keys) == guarded and all(key['reusability'] == Reusability.CONSUMABLE for key in keys)
+
+
+@pytest.mark.parametrize('name', ['P7a', 'P12b'])
+def test_the_long_way_from_a_fail_area_has_a_guarded_lock_and_key(name):
     G = base_graph()
-    assert PRODUCTIONS['P3a'].apply(G, Random(0))
-    guarded = sorted(key for key, data in G.nodes(data=True) if data.get('guarded'))
-    assert len(guarded) == 2 and all(G.nodes[key]['reusability'] == Reusability.CONSUMABLE for key in guarded)
-    for seed in range(40):
-        before = set(G.nodes)
-        assert PRODUCTIONS['P1c'].apply(G, Random(seed))
-        [chest], _, [inside] = new_nodes(G, before)
-        moved = [key for key in G.nodes[inside]['keys'] if key in guarded]
-        assert bool(G.nodes[chest].get('guarded')) == bool(moved)
-        if moved:
-            assert not G.nodes[moved[0]].get('guarded')
-            break
-    else:
-        pytest.fail('no guarded key was ever locked away')
+    assert PRODUCTIONS[name].apply(G, Random(0))
+    [lock, key] = sorted((node for node, data in G.nodes(data=True) if data.get('guarded')),
+                         key=lambda node: G.nodes[node]['type'] != 'lock')
+    assert G.nodes[lock].get('bypass') and G.nodes[key]['lock'] == lock
+    [area] = access_parent(G, key)
+    assert G.nodes[area]['outcome'] == 'fail'
+
+
+@pytest.mark.parametrize('name', ['P1c', 'P2c', 'P3c'])
+def test_a_guarded_key_is_never_locked_away(name):
+    G = base_graph()
+    assert PRODUCTIONS['P4'].apply(G, Random(0))
+    [guarded] = [key for key, data in G.nodes(data=True) if data.get('guarded')]
+    area = access_parent(G, guarded)
+    for seed in range(20):
+        H = G.copy()
+        assert PRODUCTIONS[name].apply(H, Random(seed))
+        assert access_parent(H, guarded) == area
 
 
 def test_a_quick_choice_can_be_retried_and_keeps_its_two_keys_together():

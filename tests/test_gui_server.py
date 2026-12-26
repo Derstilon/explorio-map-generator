@@ -1,7 +1,9 @@
 import json
+import socket
 import threading
 import urllib.error
 import urllib.request
+from urllib.parse import urlparse
 
 import pytest
 
@@ -82,3 +84,18 @@ def test_api_archetypes_lists_all_combinations(base_url):
     archetypes = json.loads(get(f'{base_url}/api/archetypes')[2])
     assert len(archetypes) == 96
     assert all(archetype['name'] and archetype['play_pattern'] for archetype in archetypes)
+
+
+def test_api_complexities_lists_the_catalogue(base_url):
+    complexities = json.loads(get(f'{base_url}/api/complexities')[2])
+    assert {entry['status'] for entry in complexities} == {'implemented', 'proposed'}
+    assert all(entry['name'] and entry['play_pattern'] for entry in complexities)
+
+
+@pytest.mark.parametrize('path', ['/api/productions', '/api/archetypes', '/api/complexities', '/api/derive?steps=1', '/'])
+def test_a_request_gets_one_response(base_url, path):
+    address = urlparse(base_url)
+    with socket.create_connection((address.hostname, address.port), timeout=30) as connection:
+        connection.sendall(f'GET {path} HTTP/1.0\r\n\r\n'.encode())
+        received = b''.join(iter(lambda: connection.recv(65536), b''))
+    assert received.count(b'HTTP/1.0 ') == 1

@@ -32,7 +32,7 @@ const EDGE_HEADINGS = {
 const TOOLTIP_FIELDS = [
   ['role', 'Role'], ['type', 'Type'], ['created_by', 'Created by'], ['depth', 'Depth'],
   ['logic_gate', 'Logic gate'], ['lock_state', 'Base state'], ['open_mode', 'Open mode'], ['access_mode', 'Access'],
-  ['reusability', 'Key usage'], ['key_type', 'Key type'], ['trap', 'Trap'], ['secret', 'Secret'], ['guarded', 'Guarded'], ['trapped', 'Trapped'], ['bait', 'Bait'], ['bypass', 'Bypass'], ['costly', 'Costly way on'], ['disarms', 'Disarms the trap'], ['lock', 'Opens lock'], ['keys', 'Keys'], ['locks', 'Locks'],
+  ['reusability', 'Key usage'], ['key_type', 'Key type'], ['trap', 'Trap'], ['secret', 'Secret'], ['guarded', 'Guarded'], ['trapped', 'Trapped'], ['bait', 'Dead end'], ['bypass', 'Bypass'], ['costly', 'Costly way on'], ['disarms', 'Disarms the trap'], ['lock', 'Opens lock'], ['keys', 'Keys'], ['locks', 'Locks'],
   ['outcome', 'Outcome'], ['env_biome', 'Environment biome'], ['enc_biome', 'Encounter biomes'], ['archetype', 'Archetype'], ['flavour', 'Flavour'],
   ['complexity', 'Complexity'],
 ];
@@ -76,6 +76,7 @@ const cy = cytoscape({
     { selector: 'node[key_type="CLUE"]', style: { 'background-color': CLUE_HOLE, 'border-color': COLORS.key.border, 'border-width': 9, width: 33, height: 33 } },
     // outside the border, which a biome may already hold
     { selector: 'node[?trapped]', style: { 'outline-color': COLORS.trap, 'outline-width': 3, 'outline-offset': 2 } },
+    { selector: 'node[?guarded]', style: { 'outline-color': COLORS.guard, 'outline-width': 3, 'outline-offset': 3, 'outline-style': 'dashed' } },
     { selector: 'node[?trap]', style: { 'border-color': COLORS.trap, 'border-width': 3, width: 39, height: 39 } },
     // With a biome its border stays outside, as on any key, and the outline is drawn inside it.
     { selector: 'node[key_type="CLUE"][envColor]', style: ringInsideBiome(CLUE_HOLE, COLORS.key.border, 8) },
@@ -330,6 +331,7 @@ function renderLegend() {
     legendItem('lock trapped', COLORS.lock.border, 'Trapped chest: opening it sets the trigger off', COLORS.lock.fill),
     legendItem('key', COLORS.key.border, 'Key: usage · type', COLORS.key.fill),
     legendItem('key trap', COLORS.trap, 'Trap key: using it triggers the fail state', COLORS.key.fill),
+    legendItem('key guarded', COLORS.guard, 'Guarded key or lock (dashed outline): getting to it is dangerous', COLORS.key.fill),
     legendItem('key clue', COLORS.key.border, 'Clue: a hint, doesn’t act on the lock'),
     legendItem('lock', GOLD.border, 'START: entrance lock, the player begins in the area it opens', GOLD.fill),
     legendItem('key', GOLD.border, 'GOAL: the dungeon key, the zone objective', GOLD.fill),
@@ -595,9 +597,15 @@ function exportSvg() {
       if (node.data('trapped')) {
         parts.push(`<polygon class="trapped" points="${diamond(6)}" fill="none" stroke="${COLORS.trap}" stroke-width="3"/>`);
       }
+      if (node.data('guarded')) {
+        parts.push(`<polygon class="guard" points="${diamond(6)}" fill="none" stroke="${COLORS.guard}" stroke-width="3" stroke-dasharray="5 3"/>`);
+      }
     } else {
       parts.push(`<ellipse cx="${tx(x)}" cy="${ty(y)}" rx="${w / 2}" ry="${h / 2}" ${attrs}/>`);
       const clue = node.data('key_type') === 'CLUE';
+      if (node.data('guarded')) {
+        parts.push(`<circle class="guard" cx="${tx(x)}" cy="${ty(y)}" r="${w / 2 + 6}" fill="none" stroke="${COLORS.guard}" stroke-width="3" stroke-dasharray="5 3"/>`);
+      }
       if (clue || node.data('trap')) { // the ring lies inside a biome's border and replaces the plain one
         const ringWidth = clue ? 8 : 3;
         const outer = node.data('envColor') ? w / 2 - strokeWidth / 2 : w / 2 + strokeWidth / 2;

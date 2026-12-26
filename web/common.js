@@ -9,6 +9,8 @@ const COLORS = {
   lock: { fill: '#f6d0cf', border: '#b23a36' },
   key: { fill: '#d5ecd1', border: '#3c8a36' },
   trap: '#d11f1a', // outline of a trap key
+  guard: '#1f2328', // dashed ring around a guarded key
+  added: { fill: '#f59e0b', border: '#92400e' }, // what a complexity adds
 };
 
 function legendItem(swatchClass, color, text, fill) {

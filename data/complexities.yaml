@@ -1,0 +1,195 @@
+# Complexities: what a production does with a lock relative to what is already in the graph. An archetype
+# (data/archetypes.yaml) is what a lock is. Loaded and validated by complexities.py, edited by hand.
+#
+# id            stable slug
+# name          draft name
+# group         enclose (a new lock goes in front of something) or extend (something is added to an existing lock,
+#               key or way)
+# status        implemented (productions do it) or proposed (concept only: its graph shows the idea)
+# play_pattern  one abstract line: what changes for the player
+# only_for      which locks, keys or ways it makes sense for; left out when it fits any
+#
+# implemented only:
+# productions   the productions doing it; every production belongs to at least one complexity
+# archetypes    what it can be done to: archetype ids, and for what is not an archetype side-lock, new-area,
+#               goal-key, secret-passage or way-back. Which archetypes apply an enclose complexity is not listed here:
+#               it follows from the productions creating them
+# notes         optional
+#
+# A complexity is told apart by what gets locked, not by how the lock works.
+#
+# candidates    ids of archetypes that could serve it and that no production builds yet; left out of a proposed entry
+#               when any archetype with a key could
+
+- id: new-way
+  name: New way
+  group: enclose
+  status: implemented
+  play_pattern: A new lock opens the way to an area that was not there before.
+  productions: [P1a, P2a, P3a, P4, P5, P6, P7ao, P7b, P7c]
+  archetypes: [new-area]
+  candidates: [pull-a-pin, break-a-seal, jam-the-mechanism]
+- id: lock-moved-deeper
+  name: Lock moved deeper
+  group: enclose
+  status: implemented
+  play_pattern: An existing closed lock is reached only through a new one.
+  only_for: 'closed locks that are not anchored, guarded or NOR (a trap-only lock is retried from its own area)'
+  productions: [P1b, P2b, P3b]
+  archetypes: [locked-chest, gate-lock, pick-your-poison, sequence-lock, tool-assist, gambit-puzzle, side-lock]
+- id: key-locked-away
+  name: Key locked away
+  group: enclose
+  status: implemented
+  play_pattern: An existing key is reached only through a new lock.
+  only_for: 'keys that are not trap, anchored or guarded'
+  productions: [P1c, P2c, P3c]
+  archetypes: [locked-chest, gate-lock, pick-your-poison, ambush-at-the-gate, sequence-lock, tool-assist,
+               gambit-puzzle, death-trap, side-lock, goal-key]
+- id: trapped-container
+  name: Trapped container
+  group: enclose
+  status: implemented
+  play_pattern: A trap's trigger is put in a container, so that opening it sets the trap off.
+  only_for: 'a trigger that is set off once (the trap key of a Tripwire)'
+  productions: [P1m]
+  archetypes: [tripwire-trap]
+  notes:
+  - The area inside is a dead end. Nothing else is ever built there.
+- id: goal-moved-deeper
+  name: Goal moved deeper
+  group: enclose
+  status: implemented
+  play_pattern: The goal is reached only through a new lock made for it.
+  only_for: 'the goal, in an area that is not failable'
+  productions: [P7a, P12a, P12b]
+  archetypes: [goal-key]
+- id: passage-moved-deeper
+  name: Passage moved deeper
+  group: enclose
+  status: implemented
+  play_pattern: The entrance of a secret passage is reached only through a new lock.
+  only_for: 'a passage from an area that is not failable, not the only way out and not into a fail area'
+  productions: [P2d, P3d, P4d]
+  archetypes: [secret-passage]
+- id: one-more-key
+  name: One more key
+  group: extend
+  status: implemented
+  play_pattern: An existing lock asks for one more key.
+  only_for: 'closed AND locks with fewer than 3 inputs that cannot be failed and are not trapped'
+  productions: [P8]
+  archetypes: [locked-chest]
+- id: added-clue
+  name: Added clue
+  group: extend
+  status: implemented
+  play_pattern: A lock comes with a hint that does not act on it.
+  only_for: 'locks with something to find out; added later only to a lock that is not OR and not a closed AND'
+  productions: [P8, P1m, P3a, P3b, P3c, P3d, P7c, P12b]
+  archetypes: [locked-chest, pick-your-poison, ambush-at-the-gate, death-trap, cipher]
+- id: guarded-key
+  name: Guarded key
+  group: extend
+  status: implemented
+  play_pattern: Getting a key is dangerous.
+  only_for: 'consumable keys of Pick your poison and Ambush, and the key on the long way from a fail area'
+  productions: [P3a, P3b, P3c, P3d, P4, P4d, P7a, P12b]
+  archetypes: [pick-your-poison, ambush-at-the-gate, side-lock]
+  notes:
+  - Keys of any other archetype could be guarded too.
+  candidates: [guarded-hoard]
+- id: secret-passage-around-a-lock
+  name: Secret passage around a lock
+  group: extend
+  status: implemented
+  play_pattern: A hidden way found behind a lock leads around it.
+  only_for: 'failable closed locks with a failable area behind that has no passage or side lock yet'
+  productions: [P9]
+  archetypes: [sequence-lock, tool-assist, gambit-puzzle, cipher]
+- id: passage-instead-of-far-side-tool
+  name: Passage instead of the far-side tool
+  group: extend
+  status: implemented
+  play_pattern: The way back changes from a tool left behind the lock to a secret passage, which also leads in.
+  only_for: 'a failable temporary OR lock with a spare tool behind it'
+  productions: [P9c]
+  archetypes: [tool-assist]
+- id: passage-instead-of-way-back
+  name: Passage instead of a one-way way back
+  group: extend
+  status: implemented
+  play_pattern: The one-way way back from a fail area changes to a secret passage, which also leads in.
+  only_for: 'a fail area with a one-way way back'
+  productions: [P9b]
+  archetypes: [way-back]
+- id: side-lock-instead-of-passage
+  name: Side lock and keys instead of a passage
+  group: extend
+  status: implemented
+  play_pattern: A hidden way becomes a lock with a hidden key in front and an ordinary one behind.
+  only_for: 'a passage that skips a lock, not the only way out and not into a fail area, with no one-way way back from its far end'
+  productions: [P10]
+  archetypes: [secret-passage]
+- id: long-way-from-fail-area
+  name: Long way from the fail area
+  group: extend
+  status: implemented
+  play_pattern: A failed lock still leads to its success area, through a guarded side lock with a guarded key.
+  only_for: 'failable locks with a fail area and a success area'
+  productions: [P7a, P12b]
+  archetypes: [sequence-lock, cipher]
+- id: disarm-key
+  name: Disarm key
+  group: extend
+  status: implemented
+  play_pattern: A key found after falling for a trap makes it harmless for good.
+  only_for: 'closed NOR locks with a fail area that nothing disarms yet'
+  productions: [P11]
+  archetypes: [death-trap]
+
+- id: borrowed-key
+  name: Borrowed key
+  group: extend
+  status: proposed
+  play_pattern: A new lock wants the key that holds a shortcut open; taking it closes the shortcut for good, leaving the
+    longer way.
+  only_for: 'reusable keys that hold something open'
+  candidates: [borrowed-support, anchored-path, all-or-nothing]
+- id: shared-key
+  name: Shared key
+  group: extend
+  status: proposed
+  play_pattern: One reusable key serves several locks.
+  only_for: 'reusable keys'
+  candidates: [spent-shortcuts, maintained-passage]
+- id: shared-supply
+  name: Shared supply
+  group: extend
+  status: proposed
+  play_pattern: A new lock and one more consumable share the supply; wasting one still opens the first way, not the second.
+  only_for: 'consumable keys'
+  candidates: [take-all-but-one, last-charge, coin-door]
+- id: second-source
+  name: Second source
+  group: extend
+  status: proposed
+  play_pattern: An existing lock gets another way to open it.
+  only_for: 'locks with a single way to open them'
+  candidates: [any-means, endless-tool]
+- id: branching-way
+  name: Branching way
+  group: enclose
+  status: proposed
+  play_pattern: One lock chooses between several areas.
+  only_for: 'locks that lead to more than one area'
+  candidates: [fork-in-the-road, ticket-choice, selector-switch, two-state-obstacle]
+- id: guarded-approach
+  name: Guarded approach
+  group: extend
+  status: implemented
+  play_pattern: A danger is put around an existing lock, which then stays where it is.
+  only_for: 'closed locks fixed in place, such as a door, a chest or a mechanism'
+  productions: [P7a, P12b]
+  archetypes: [side-lock]
+  candidates: [alarm, sentry-watch, minefield]

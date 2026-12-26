@@ -32,6 +32,27 @@ or [[wiki/questions/scope-and-open-questions|Scope and open questions]].
 
 ## 2026-12-26
 
+### Complexities are their own category
+
+What a production does with a lock relative to the graph is a
+[[wiki/concepts/lock-complexities|complexity]], kept apart from the archetype and linked to it both ways. Both what
+productions do today and proposed concepts are listed; proposed ones have no productions or details. Each complexity, proposed
+ones too, has a schematic graph in the GUI that only shows the idea: what it adds is tinted, and a new lock comes without its keys. Adding a clue and making
+a key guarded are complexities; trap keys stay archetype-specific.
+A complexity is told apart by what gets locked, not how: Guarded key puts the danger on getting a key (of any
+archetype), Guarded approach on a lock that stays in place. Locking away a side lock stays as it is.
+
+### Ambush's key is guarded, and guarded keys are never locked away
+
+P4 marks its key `guarded`. P1c, P2c and P3c skip guarded keys, so a lock never receives the mark. This replaces the
+hand-over of the 2026-12-25 decision below.
+
+### The long way from a fail area is guarded
+
+P7a and P12b mark the side lock and the key to it in their fail area `guarded`, so the long way costs something in the
+graph itself. The area stays tagged `costly`. A guarded lock is never put behind another lock. This makes Guarded
+approach an implemented complexity.
+
 ### Death trap has no variant d
 
 No production ever made a passage that was not a fallback, so P7cd never

@@ -1,7 +1,8 @@
 """Archetypes for the GUI's archetype view: each matrix cell with the productions creating it and the graphs they build.
 
 Which productions create an archetype is found by running them on the seed graph, not read from the data file's
-`productions` field. Secret passages, bypass locks and clues are additions to an archetype, not part of what it is, so
+`productions` field. Each archetype also carries the complexities (complexities.py) it is applied as and can
+receive. Secret passages, bypass locks and clues are additions to an archetype, not part of what it is, so
 its core graph leaves them out. A one-way way back stays: without it the player could be locked in.
 """
 from functools import lru_cache
@@ -9,11 +10,18 @@ from random import Random
 
 import networkx as nx
 
+import complexities
 from archetypes import DIMENSIONS, lock_archetype
+from complexity_graphs import GRAPHS
 from lock_and_key_productions import PRODUCTIONS
 from main import ARCHETYPES, base_graph
 from nodes import Access, KeyType
 from story_export import graph_to_json
+
+COMPLEXITIES = complexities.load(ARCHETYPES, PRODUCTIONS)
+# names of the targets that are not archetypes
+TARGET_NAMES = {'side-lock': 'side lock', 'new-area': 'new empty area', 'goal-key': 'goal key',
+                'secret-passage': 'secret passage', 'way-back': 'fail area with a way back'}
 
 
 def without_seed_nodes(G: nx.DiGraph) -> nx.DiGraph:
@@ -60,6 +68,7 @@ def build(names: list) -> nx.DiGraph | None:
     return G if all(PRODUCTIONS[name].apply(G, Random(0), allow_rare=True) for name in names) else None
 
 
+@lru_cache(maxsize=1)
 def production_graphs() -> dict:
     """{archetype id: its graphs}: each production's core graph, its full result when that has additions, and then
     what a meta production (P8 to P11) makes of the result.
@@ -107,6 +116,53 @@ def graph_shape(G: nx.DiGraph) -> str:
     return '-'.join([areas_behind(G), *(['bypass'] if bypass_locks(G) else []), *sorted(connections)])
 
 
+def creators(graphs: list) -> list:
+    return graphs[0]['productions'] if graphs else []
+
+
+def archetype_link(id: str) -> dict:
+    """{id, name} of an archetype, or of another target, which has no id to link to."""
+    if id in TARGET_NAMES:
+        return {'id': None, 'name': TARGET_NAMES[id]}
+    return {'id': id, 'name': ARCHETYPES.by_id[id].label}
+
+
+@lru_cache(maxsize=1)
+def complexity_list() -> list:
+    """Every complexity in the file's order, as JSON-ready dicts.
+
+    `applied_by` lists the archetypes whose locks an enclose complexity puts in front of something: those created by a
+    production with the number of one of its productions, so all variants of a number count. `targets` is what it can
+    enclose or extend, `candidates` the archetypes that could serve a proposed one.
+    """
+    numbers = {id: {PRODUCTIONS[name].number for name in creators(graphs)}
+               for id, graphs in production_graphs().items()}
+    result = []
+    for entry in COMPLEXITIES.values():
+        applying = {PRODUCTIONS[name].number for name in entry.productions} if entry.group == 'enclose' else set()
+        result.append({
+            'id': entry.id,
+            'name': entry.name,
+            'group': entry.group,
+            'status': entry.status,
+            'play_pattern': entry.play_pattern,
+            'only_for': entry.only_for,
+            'productions': list(entry.productions),
+            'graph': GRAPHS[entry.id],
+            'notes': list(entry.notes),
+            'applied_by': [archetype_link(archetype.id) for archetype in ARCHETYPES
+                           if numbers.get(archetype.id, set()) & applying],
+            'targets': [archetype_link(id) for id in entry.archetypes],
+            'candidates': [archetype_link(id) for id in entry.candidates],
+        })
+    return result
+
+
+def complexity_links(archetype: str, field: str) -> list:
+    return [{'id': entry['id'], 'name': entry['name']} for entry in complexity_list()
+            if any(link['id'] == archetype for link in entry[field])]
+
+
 @lru_cache(maxsize=1)
 def archetype_list() -> list:
     """Every archetype in matrix order, as JSON-ready dicts.
@@ -134,7 +190,9 @@ def archetype_list() -> list:
                              for other, text in archetype.differs_from],
             'notes': list(archetype.notes),
             'created_by': [{'production': name, 'number': PRODUCTIONS[name].number}
-                           for name in (graphs[0]['productions'] if graphs else [])],
+                           for name in creators(graphs)],
+            'applied_as': complexity_links(archetype.id, 'applied_by'),
+            'can_receive': complexity_links(archetype.id, 'targets'),
             'shape': graphs[0]['areas'] if graphs else None,
             'graphs': graphs,
         })

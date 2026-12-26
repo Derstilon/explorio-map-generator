@@ -56,6 +56,36 @@ function planLayout({ nodes, edges }) {
   };
 }
 
+// Two locks in a row (only the complexity schematics have them): area, lock, area, lock, area, left to right. The
+// first lock is at the origin, and the middle circle holds its marker in the middle.
+function chainLayout({ nodes, edges }) {
+  const byId = Object.fromEntries(nodes.map((node) => [node.id, node]));
+  const access = edges.filter((edge) => edge.mode === 'access' && byId[edge.target].type !== 'key');
+  const into = (id) => byId[access.find((edge) => edge.target === id)?.source];
+  const from = (id) => byId[access.find((edge) => edge.source === id)?.target];
+  const locks = nodes.filter((node) => node.type === 'lock' && !node.bypass);
+  const first = locks.find((node) => !into(into(node.id).id));
+  const middle = from(first.id);
+  const second = from(middle.id);
+  const half = 130;
+  const circle = (area, centre, radius, marker) => ({
+    area, centre, radius, marker,
+    // at most two keys: one on top of the circle, one at the bottom
+    keys: edges.filter((edge) => edge.source === area.id && byId[edge.target].type === 'key').map((edge, index) => {
+      const angle = index ? Math.PI / 2 : -Math.PI / 2;
+      return { node: byId[edge.target], angle, ...along(centre, angle, radius) };
+    }),
+  });
+  return {
+    locks: [{ node: first, x: 0 }, { node: second, x: 2 * half }],
+    circles: [
+      circle(into(first.id), { x: -PLAN.front, y: 0 }, PLAN.front, { x: -2 * PLAN.front, y: 0 }),
+      circle(middle, { x: half, y: 0 }, half, { x: half, y: 0 }),
+      circle(from(second.id), { x: 2 * half + PLAN.behind, y: 0 }, PLAN.behind, { x: 2 * (half + PLAN.behind), y: 0 }),
+    ],
+  };
+}
+
 function textLines(lines, x, y, anchor) {
   const text = svgElement('text', { x, y, 'text-anchor': anchor });
   lines.forEach((line, index) => text.append(
@@ -64,10 +94,12 @@ function textLines(lines, x, y, anchor) {
 }
 
 function keyMarker({ node, angle, x, y }, labels) {
-  const group = svgElement('g', { class: `plan-key${node.key_type === 'CLUE' ? ' clue' : ''}${node.trap ? ' trap' : ''}`, 'data-id': node.id });
+  const kind = `${node.key_type === 'CLUE' ? ' clue' : ''}${node.trap ? ' trap' : ''}${node.added ? ' added' : ''}`;
+  const group = svgElement('g', { class: `plan-key${kind}`, 'data-id': node.id });
   const size = PLAN.key;
   group.append(svgElement('circle', { cx: x, cy: y, r: size }));
   if (node.key_type === 'CLUE') group.append(svgElement('circle', { class: 'hole', cx: x, cy: y, r: PLAN.clueHole }));
+  if (node.guarded) group.append(svgElement('circle', { class: 'guard', cx: x, cy: y, r: size + 5 }));
   if (node.trap) group.append(svgElement('circle', { class: 'core', cx: x, cy: y, r: PLAN.trapCore }));
   // The label goes outside the circle, on the side the key faces.
   const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
@@ -79,22 +111,25 @@ function keyMarker({ node, angle, x, y }, labels) {
   return group;
 }
 
-function lockMarker(id) {
+function lockMarker(id, x = 0, added = false, guarded = false, y = 0) {
   const size = PLAN.lock;
-  const group = svgElement('g', { class: 'plan-lock', 'data-id': id });
-  group.append(svgElement('path', { d: `M0,${-size}L${size},0L0,${size}L${-size},0z` }));
+  const group = svgElement('g', { class: `plan-lock${added ? ' added' : ''}`, 'data-id': id, transform: `translate(${x} ${y})` });
+  const diamond = (half) => `M0,${-half}L${half},0L0,${half}L${-half},0z`;
+  group.append(svgElement('path', { d: diamond(size) }));
+  if (guarded) group.append(svgElement('path', { class: 'guard', d: diamond(size + 7) }));
   return group;
 }
 
 function areaMarker({ area, marker, centre }, hasPassage = false) {
-  const group = svgElement('g', { class: `plan-area ${area.outcome || ''}`, 'data-id': area.id });
+  const group = svgElement('g', { class: `plan-area ${area.outcome || ''}${area.added ? ' added' : ''}`, 'data-id': area.id });
   group.append(svgElement('circle', { cx: marker.x, cy: marker.y, r: PLAN.area }));
   group.append(svgElement('text', { x: marker.x, y: marker.y + 5, 'text-anchor': 'middle', class: 'major' }, area.id));
-  if (area.outcome) {
+  const tag = area.bait ? 'dead end' : area.outcome;
+  if (tag) {
     // under a marker in the middle, or above it when a passage arrives from below; beside one on the circle, on the inside
     const at = marker === centre ? { x: marker.x, y: marker.y + (hasPassage ? -PLAN.area - 6 : PLAN.area + 14), 'text-anchor': 'middle' }
       : { x: marker.x - PLAN.area - 7, y: marker.y + 5, 'text-anchor': 'end' };
-    group.append(svgElement('text', { ...at, class: 'minor' }, area.outcome));
+    group.append(svgElement('text', { ...at, class: 'minor' }, tag));
   }
   return group;
 }
@@ -104,7 +139,7 @@ const PASSAGE_NAMES = { returns: 'one-way back', secret: 'secret passage', bypas
 // A way back, a secret passage or a bypass lock: a curve under the circles, from marker to marker. It leaves and enters a marker on
 // the circle away from that circle, so the arrowhead points at the marker and stays clear of the line. `depth` is how far
 // down it is pulled.
-function passage(mode, from, to, depth, crowded, id) {
+function passage({ mode, id, added, guarded, new_end: newEnd, on_line: onLine }, from, to, depth, crowded, prefix) {
   // A marker in the middle of its circle has no inner side: a curve leaves it straight down, or, where several end
   // there, towards its other end.
   const attach = ({ area, marker, centre }, other) => {
@@ -113,13 +148,19 @@ function passage(mode, from, to, depth, crowded, id) {
     return { end: along(marker, angle, PLAN.area + 3), control: along(marker, angle, depth) };
   };
   const [start, end] = [attach(from, to), attach(to, from)];
-  const group = svgElement('g', { class: `plan-passage ${mode}`, ...(id ? { 'data-id': id } : {}) });
+  // An ordinary way with a lock on it (complexity schematics only) has the lock carry its id and label. A way back that
+  // was there before keeps its look, and only the arrowhead of the new direction is tinted.
+  const kind = onLine ? 'way' : `passage ${newEnd ? 'returns' : mode}${added ? ' added' : ''}`;
+  const group = svgElement('g', { class: `plan-${kind}`, ...(id && !onLine ? { 'data-id': id } : {}) });
+  const tint = added ? '-added' : '';
+  const [startHead, endHead] = onLine ? ['way', 'way']
+    : newEnd ? ['returns', `${mode}-new`] : [`${mode}${tint}`, `${mode}${tint}`];
   const points = [start.end, start.control, end.control, end.end].map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`);
   const path = svgElement('path', {
-    d: `M${points[0]} C${points[1]} ${points[2]} ${points[3]}`, 'marker-end': `url(#plan-${mode})`,
-    ...(mode === 'returns' ? {} : { 'marker-start': `url(#plan-${mode})` }),
+    d: `M${points[0]} C${points[1]} ${points[2]} ${points[3]}`, 'marker-end': `url(#${prefix}-${endHead})`,
+    ...(mode === 'returns' ? {} : { 'marker-start': `url(#${prefix}-${startHead})` }),
   });
-  group.append(path, svgElement('text', { 'text-anchor': 'middle', class: 'minor' }, PASSAGE_NAMES[mode]));
+  group.append(path, ...(onLine ? [] : [svgElement('text', { 'text-anchor': 'middle', class: 'minor' }, `${guarded ? 'guarded ' : ''}${PASSAGE_NAMES[mode]}`)]));
   return group;
 }
 
@@ -151,47 +192,67 @@ function placePassageTexts(content) {
 }
 
 /**
- * Draw `graph` into the <svg> element. lockLabels and keyLabels(node) give the text lines next to the markers.
+ * Draw `graph` into the <svg> element. lockLabels(node) and keyLabels(node) give the text lines next to the markers.
+ * `prefix` keeps the ids of the arrowheads apart when the page has several plans.
  */
-function drawCirclePlan(svg, graph, { lockLabels, keyLabels }) {
-  const layout = planLayout(graph);
-  const circles = [layout.front, ...layout.behind];
+function drawCirclePlan(svg, graph, { lockLabels, keyLabels, prefix = 'plan' }) {
+  let locks;
+  let circles;
+  if (graph.nodes.filter((node) => node.type === 'lock' && !node.bypass).length > 1) {
+    ({ locks, circles } = chainLayout(graph));
+  } else {
+    const layout = planLayout(graph);
+    locks = [{ node: layout.lock, x: 0 }];
+    circles = [layout.front, ...layout.behind];
+  }
   const defs = svgElement('defs');
-  for (const mode of Object.keys(PASSAGE_NAMES)) {
+  for (const mode of [...Object.keys(PASSAGE_NAMES).flatMap((name) => [name, `${name}-added`]), 'way', `secret-new`]) {
     const marker = svgElement('marker', {
-      id: `plan-${mode}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 5, markerHeight: 5, orient: 'auto-start-reverse', class: mode,
+      id: `${prefix}-${mode}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: mode.endsWith('-new') ? 8 : 5, markerHeight: mode.endsWith('-new') ? 8 : 5, orient: 'auto-start-reverse',
+      class: mode.replace('-new', '-added').replace('-', ' '),
     });
     marker.append(svgElement('path', { d: 'M0,0L10,5L0,10z' }));
     defs.append(marker);
   }
   const content = svgElement('g');
   for (const { area, centre, radius } of circles) {
-    content.append(svgElement('circle', { class: `plan-circle ${area.outcome || ''}`, cx: centre.x, cy: centre.y, r: radius }));
+    content.append(svgElement('circle', { class: `plan-circle ${area.outcome || ''}${area.added ? ' added' : ''}`, cx: centre.x, cy: centre.y, r: radius }));
   }
   const byArea = Object.fromEntries(circles.map((circle) => [circle.area.id, circle]));
   // a secret passage is stored in both directions; draw it once
   const span = (edge) => Math.abs(byArea[edge.source].marker.x - byArea[edge.target].marker.x);
   const into = (lock, from) => graph.edges.find((edge) => edge.mode === 'access' && (from ? edge.source : edge.target) === lock);
   const bypasses = graph.nodes.filter((node) => node.bypass)
-    .map(({ id }) => ({ mode: 'bypass', id, source: into(id, false).source, target: into(id, true).target }));
+    .map(({ id, added, guarded, on_line, label }) => ({ mode: 'bypass', id, added, guarded, on_line, label, source: into(id, false).source, target: into(id, true).target }));
   const passages = [...graph.edges.filter((edge) => edge.mode === 'returns' || (edge.mode === 'secret' && edge.source < edge.target)),
     ...bypasses].sort((a, b) => span(a) - span(b));
   const ends = passages.flatMap((edge) => [edge.source, edge.target]);
   const crowded = new Set(ends.filter((id, index) => ends.indexOf(id) !== index));
   // the longer one runs below the shorter one
-  passages.forEach((edge, index) => content.append(passage(edge.mode, byArea[edge.source], byArea[edge.target], 290 + 90 * index,
-    crowded, edge.id)));
+  passages.forEach((edge, index) => content.append(passage(edge, byArea[edge.source], byArea[edge.target], 290 + 90 * index,
+    crowded, prefix)));
   for (const circle of circles) {
     const hasPassage = passages.some((edge) => [edge.source, edge.target].includes(circle.area.id));
     content.append(areaMarker(circle, hasPassage), ...circle.keys.map((key) => keyMarker(key, keyLabels(key.node))));
   }
-  const lock = lockMarker(layout.lock.id);
-  // inside the front circle, beside the lock
-  lock.append(textLines(lockLabels, -PLAN.lock - 10, 5 - ((lockLabels.length - 1) * PLAN.lineHeight) / 2, 'end'));
-  content.append(lock);
+  for (const { node, x } of locks) {
+    const lock = lockMarker(node.id, x, node.added, node.guarded);
+    const lines = lockLabels(node);
+    // inside the circle in front, beside the lock
+    lock.append(textLines(lines, -PLAN.lock - (node.guarded ? 14 : 10), 5 - ((lines.length - 1) * PLAN.lineHeight) / 2, 'end'));
+    content.append(lock);
+  }
 
   svg.replaceChildren(defs, content);
   placePassageTexts(content);
+  // a lock on a way sits halfway along its curve, which has a length only once it is drawn
+  const ways = [...content.querySelectorAll('.plan-way path')];
+  passages.filter((edge) => edge.on_line).forEach(({ id, added, guarded, label }, index) => {
+    const { x, y } = ways[index].getPointAtLength(ways[index].getTotalLength() / 2);
+    const marker = lockMarker(id, x, added, guarded, y);
+    marker.append(textLines([label], 0, PLAN.lock + 18, 'middle'));
+    content.append(marker);
+  });
   const box = content.getBBox();
   const pad = 10;
   svg.setAttribute('viewBox', `${box.x - pad} ${box.y - pad} ${box.width + 2 * pad} ${box.height + 2 * pad}`);

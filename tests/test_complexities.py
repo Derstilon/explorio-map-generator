@@ -82,7 +82,7 @@ def effects(before, G):
             found.append(('added-clue', target(G, lock)))
         elif data.get('disarms'):
             found.append(('disarm-key', target(G, lock)))
-        elif lock not in new_locks and not data.get('trap'):
+        elif lock not in new_locks:
             found.append(('one-more-key', target(G, lock)))
 
     if added_passages and not removed_passages:

@@ -77,9 +77,10 @@
   group: extend
   status: implemented
   play_pattern: An existing lock asks for one more key.
-  only_for: 'closed AND locks with fewer than 3 inputs that cannot be failed and are not trapped'
+  only_for: 'locks with fewer than 3 inputs. Closed AND locks that cannot be failed and are not trapped get one more key;
+    NOR trap locks get one more trap'
   productions: [P8]
-  archetypes: [locked-chest]
+  archetypes: [locked-chest, death-trap, tripwire-trap]
 - id: added-clue
   name: Added clue
   group: extend

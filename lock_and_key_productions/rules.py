@@ -25,11 +25,13 @@ and P7 build failable locks. An ordinary lock in failable content (a chest in a
 failable area) is OPTIONAL and keeps its archetype.
 
 Edge modes besides `access` and `unlocks`: `returns` (a one-way way back from one area to another) and `secret` (a
-secret passage, added in both directions). A passage is found from inside: `found_from` names the area it is found
-in, so from outside it is no help to a player who was never there. Both are tagged `permanent` when the lock they lead
-around is temporary, so nothing left behind it is ever cut off. The two may look alike; a one-way way back is used
-once (its entrance opens, crumbles and shuts). Where a one-way way back already leads out, a passage adds only the
-hidden way in: the way out stays visible.
+secret passage, added in both directions). A passage is found from inside: `found_from` names the area it is found in,
+so from outside it is no help to a player who was never there. `secret_from` says from which side it is secret:
+`outside` (the side away from `found_from`) or `both`, by chance (BOTH_SIDES_CHANCE); never `both` in a fail area
+without a one-way way back, which the passage is the way out of. `returns` and `secret` edges are tagged `permanent`
+when the lock they lead around is temporary, so nothing left behind it is ever cut off. The two may look alike; a
+one-way way back is used once (its entrance opens, crumbles and shuts). Where a one-way way back already leads out, a
+passage adds only the hidden way in: the way out stays visible.
 
 A `bypass` lock is a second way past something. It is an addition, not an archetype of its own. After a failed lock it
 leads from the fail area to the success area, with a key on each side, and that fail area is tagged `costly`: content has
@@ -71,6 +73,8 @@ REQUIRED, OPTIONAL, FAILABLE = AccessMode.REQUIRED, AccessMode.OPTIONAL, AccessM
 
 # chance that a production may use the matches its `rare` check marks
 RARE_CHANCE = 0.1
+# chance that a secret passage is secret from both sides
+BOTH_SIDES_CHANCE = 0.25
 
 
 def not_failable(access_mode) -> bool:
@@ -240,13 +244,16 @@ def add_return(G, behind, area):
     G.add_edge(behind, area, mode='returns', **permanence(G, behind))
 
 
-def add_secret_passage(G, area, behind):
+def add_secret_passage(G, rng, area, behind):
     """A secret passage both ways; the edge from `area` is its entrance.
 
     Where a one-way way back already leads from `behind` to `area`, it stays as the way out and only the entrance is
     added. A passage never moves into a failable area or behind a failable lock.
     """
-    shared = {'mode': 'secret', 'found_from': behind, **permanence(G, behind)}
+    only_way_out = (G.nodes[behind].get('outcome') == 'fail'
+                    and not any(mode == 'returns' for _, _, mode in G.out_edges(behind, data='mode')))
+    secret_from = 'both' if not only_way_out and rng.random() < BOTH_SIDES_CHANCE else 'outside'
+    shared = {'mode': 'secret', 'found_from': behind, 'secret_from': secret_from, **permanence(G, behind)}
     G.add_edge(area, behind, entrance=True, **shared)
     if not G.has_edge(behind, area):
         G.add_edge(behind, area, entrance=False, **shared)
@@ -394,7 +401,7 @@ def complexity_increase(G, rng, match):
 
 
 def failure_decrease(G, rng, match):
-    add_secret_passage(G, match['area'], match['behind'])
+    add_secret_passage(G, rng, match['area'], match['behind'])
 
 
 def passage_to_lock(G, rng, match):

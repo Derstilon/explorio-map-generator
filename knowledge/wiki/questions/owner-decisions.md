@@ -32,6 +32,12 @@ or [[wiki/questions/scope-and-open-questions|Scope and open questions]].
 
 ## 2026-12-26
 
+### A secret passage says from which side it is secret
+
+Some passages are secret from both sides, by chance; the rest only from outside. A passage is never secret from inside
+a fail area that has no other way out. In the generator that is a fail area without a one-way way back: the long way
+through a side lock does not count. The chance is one in four (`BOTH_SIDES_CHANCE`, not set by the owner).
+
 ### Complexities are their own category
 
 What a production does with a lock relative to the graph is a

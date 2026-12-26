@@ -15,6 +15,11 @@ Newest completed operations appear first.
 
 Navigation: [[index|Wiki index]] · [[overview|Vault overview]] · [[hot|Recent context]]
 
+## [2026-12-26] save | Secret passages say which side is secret
+
+- [[wiki/questions/owner-decisions|Owner decisions]] and [[wiki/entities/production-catalogue|Production catalogue]]:
+  `secret_from` on passages.
+
 ## [2026-12-26] save | Proposed: spent key, skipping and intent
 
 - [[wiki/concepts/lock-complexities|Lock complexities]] gained a section of proposals, none built.

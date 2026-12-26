@@ -11,8 +11,10 @@ Export schema `explorio.story-graph.v1`:
 Edge mode `access`: the source makes the target reachable (a physical
 connection). Edge mode `unlocks`: the key opens the lock (logic only).
 Edge mode `returns`: a one-way way back out of an area behind a lock, to the area before the lock or from a success
-area to the fail area beside it. Edge mode `secret`: a secret passage, found from the area in `found_from`. It is present
-in both directions, or only into the area a `returns` edge leads out of: the way out stays visible, the way in is hidden.
+area to the fail area beside it. Edge mode `secret`: a secret passage, found from
+the area in `found_from`. `secret_from` says from which side it is secret: `outside` (only the side away from
+`found_from`) or `both`. It is present in both directions, or only into the area a `returns` edge leads out of: the way
+out stays visible, the way in is hidden.
 `returns` and `secret` edges carry `permanent`: true where the lock they lead around is temporary. The two may look alike
 in the game; a one-way way back is used once (its entrance opens, crumbles and shuts).
 A lock with `bypass`: true is a second way past something, the long way from a fail area (`costly`: true) or a lock
@@ -37,7 +39,7 @@ from main import ARCHETYPES, PRODUCTIONS, generate
 
 SCHEMA = 'explorio.story-graph.v1'
 HIDDEN_ATTRIBUTES = {'image', 'label'}
-EDGE_ATTRIBUTES = ('mode', 'permanent', 'found_from')
+EDGE_ATTRIBUTES = ('mode', 'permanent', 'found_from', 'secret_from')
 
 
 def plain(value):

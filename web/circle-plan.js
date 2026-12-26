@@ -135,11 +135,12 @@ function areaMarker({ area, marker, centre }, hasPassage = false) {
 }
 
 const PASSAGE_NAMES = { returns: 'one-way back', secret: 'secret passage', bypass: 'side lock' };
+const SECRET_FROM = { outside: 'secret from outside', both: 'secret from both sides' };
 
 // A way back, a secret passage or a bypass lock: a curve under the circles, from marker to marker. It leaves and enters a marker on
 // the circle away from that circle, so the arrowhead points at the marker and stays clear of the line. `depth` is how far
 // down it is pulled.
-function passage({ mode, id, added, guarded, new_end: newEnd, on_line: onLine }, from, to, depth, crowded, prefix) {
+function passage({ mode, id, added, guarded, new_end: newEnd, on_line: onLine, secret_from: secretFrom }, from, to, depth, crowded, prefix) {
   // A marker in the middle of its circle has no inner side: a curve leaves it straight down, or, where several end
   // there, towards its other end.
   const attach = ({ area, marker, centre }, other) => {
@@ -160,7 +161,9 @@ function passage({ mode, id, added, guarded, new_end: newEnd, on_line: onLine },
     d: `M${points[0]} C${points[1]} ${points[2]} ${points[3]}`, 'marker-end': `url(#${prefix}-${endHead})`,
     ...(mode === 'returns' ? {} : { 'marker-start': `url(#${prefix}-${startHead})` }),
   });
-  group.append(path, ...(onLine ? [] : [svgElement('text', { 'text-anchor': 'middle', class: 'minor' }, newEnd ? 'one-way back, secret way in' : `${guarded ? 'guarded ' : ''}${PASSAGE_NAMES[mode]}`)]));
+  const name = newEnd ? `one-way back, way in ${SECRET_FROM[secretFrom]}`
+    : mode === 'secret' ? `passage ${SECRET_FROM[secretFrom]}` : `${guarded ? 'guarded ' : ''}${PASSAGE_NAMES[mode]}`;
+  group.append(path, ...(onLine ? [] : [svgElement('text', { 'text-anchor': 'middle', class: 'minor' }, name)]));
   return group;
 }
 

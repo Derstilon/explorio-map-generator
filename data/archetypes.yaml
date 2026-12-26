@@ -1442,7 +1442,7 @@
   details: A riddle with one answer and one attempt. Where the player has to get through, a wrong answer does not end the
     run but sends them the long way.
   mechanics: The first use decides. The right input opens the lock for good; the wrong one seals it and opens the fail side,
-    which leads on through a secret lock at a cost.
+    which leads on through a side lock at a cost.
   gate_cases:
     none_active: Shut.
     one_active: The right one opens the lock; the wrong one seals it.

@@ -21,7 +21,7 @@ from story_export import graph_to_json
 COMPLEXITIES = complexities.load(ARCHETYPES, PRODUCTIONS)
 # names of the targets that are not archetypes
 TARGET_NAMES = {'side-lock': 'side lock', 'new-area': 'new empty area', 'goal-key': 'goal key',
-                'secret-passage': 'secret passage', 'way-back': 'fail area with a way back'}
+                'secret-passage': 'secret passage'}
 
 
 def without_seed_nodes(G: nx.DiGraph) -> nx.DiGraph:

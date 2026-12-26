@@ -58,20 +58,20 @@ const VALUE_LABELS = {
   ...Object.fromEntries(Object.entries(SHAPES).map(([shape, [name]]) => [shape, name])),
   // a single graph's tag also names its connections (graph_shape); the groups don't
   'one-area-secret': 'One area, secret passage', 'two-areas-secret': 'Two areas, secret passage',
-  'two-areas-bypass': 'Two areas, secret lock', 'two-areas-bypass-secret': 'Two areas, secret lock and passage',
+  'two-areas-bypass': 'Two areas, side lock', 'two-areas-bypass-secret': 'Two areas, side lock and secret passage',
   'two-areas-returns-secret': 'Two areas, one-way back and secret passage',
   'one-area-returns': 'One area, one-way back', 'two-areas-returns': 'Two areas, one-way back',
 };
 // What a meta production does to a graph, for the caption.
 const META_EFFECTS = {
-  P8: 'adds a key', P9: 'adds a secret passage', P9c: 'replaces the far-side tool with a secret passage',
-  P11: 'adds a key that disarms the trap to the fail area', P9b: 'replaces the one-way back with a secret passage (rare)',
+  P8: 'adds a key', P9: 'adds a secret passage',
+  P11: 'adds a key that disarms the trap to the fail area',
 };
 const GROUPS = {
   enclose: 'Enclosing: a new lock goes in front of something',
   extend: 'Extending: something is added to an existing lock, key or way',
 };
-const ADDITIONS = { bypass: 'secret lock', clue: 'clue', secret: 'secret passage' };
+const ADDITIONS = { bypass: 'side lock', clue: 'clue', secret: 'secret passage' };
 const GATE_CASES = [
   ['none active', { NAND: 1, NOR: 1, XNOR: 1 }], ['exactly one', { OR: 1, NAND: 1, XOR: 1 }],
   ['several, not all', { OR: 1, NAND: 1 }], ['all active', { AND: 1, OR: 1, XNOR: 1 }],
@@ -392,7 +392,7 @@ function keyLabels(node) {
   if (node.key_type === 'CLUE') return [node.id, 'clue'];
   const kind = [valueLabel(node.reusability), ...(node.key_type === 'PRIMARY' ? [] : [node.key_type]), ...(node.trap ? ['trap'] : [])];
   // a guarded key is told by its dashed ring: the word would not fit beside a key on the fail circle
-  return [node.id, [...(node.secret ? ['secret'] : []), ...kind].join(', ').toLowerCase()];
+  return [node.id, kind.join(', ').toLowerCase()];
 }
 
 function renderPlan(archetype) {
@@ -410,11 +410,13 @@ function renderPlan(archetype) {
   $('plan').setAttribute('aria-label', `Circle plan of ${archetype.name}`);
   $('graph-position').textContent = `Graph ${view.graph + 1} of ${graphs.length}`;
   const failArea = graph.nodes.find((node) => node.outcome === 'fail');
-  const rare = then === 'P9' && failArea && graph.edges.some((edge) => edge.mode === 'secret' && edge.source === failArea.id);
+  const passage = then === 'P9' && failArea ? graph.edges.filter((edge) => edge.mode === 'secret' && [edge.source, edge.target].includes(failArea.id)) : [];
+  // where a one-way way back leads out already, the passage only leads in
+  const wayIn = passage.length === 1;
   $('graph-caption').textContent = leftOut.length
     ? `The core of what ${productions.join(' or ')} builds from area A0, without the ${leftOut.map((addition) => ADDITIONS[addition]).join(' and ')}.`
-      + (leftOut.includes('bypass') ? ' The secret lock is there because the goal lies behind the lock: who fails takes the long way.' : '')
-    : `Built by ${productions.join(' or ')}, starting from area A0${then ? `; then ${then} ${META_EFFECTS[then]}${rare ? ' to the fail area (rare)' : ''}` : ''}.`;
+      + (leftOut.includes('bypass') ? ' The side lock is there because the goal lies behind the lock: who fails takes the long way.' : '')
+    : `Built by ${productions.join(' or ')}, starting from area A0${then ? `; then ${then} ${wayIn ? 'adds a secret way in beside the one-way back (rare)' : `${META_EFFECTS[then]}${passage.length ? ' to the fail area (rare)' : ''}`}` : ''}.`;
   const keys = graph.nodes.filter((node) => node.type === 'key');
   $('graph-legend').replaceChildren(
     legendItem('key', COLORS.access.border, 'circle: an area', COLORS.access.fill),

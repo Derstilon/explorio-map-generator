@@ -11,13 +11,14 @@ Export schema `explorio.story-graph.v1`:
 Edge mode `access`: the source makes the target reachable (a physical
 connection). Edge mode `unlocks`: the key opens the lock (logic only).
 Edge mode `returns`: a one-way way back out of an area behind a lock, to the area before the lock or from a success
-area to the fail area beside it. Edge mode `secret`: a secret passage, present in both directions, found from the area in `found_from`.
+area to the fail area beside it. Edge mode `secret`: a secret passage, found from the area in `found_from`. It is present
+in both directions, or only into the area a `returns` edge leads out of: the way out stays visible, the way in is hidden.
 `returns` and `secret` edges carry `permanent`: true where the lock they lead around is temporary. The two may look alike
 in the game; a one-way way back is used once (its entrance opens, crumbles and shuts).
-A lock with `bypass`: true is a second way past something, the long way from a fail area (`costly`: true) or a secret
-way in; it has no archetype. A key with `disarms`: true makes a trap harmless for good: it has an `unlocks`
+A lock with `bypass`: true is a second way past something, the long way from a fail area (`costly`: true) or a lock
+in place of a secret passage, opened from behind; it has no archetype. A key with `disarms`: true makes a trap harmless for good: it has an `unlocks`
 edge to the trap's lock, but it is not an input of its gate and does not open it.
-Keys with `secret`: true are hidden. A lock or a key with `anchored`: true is never moved by a later production.
+A lock or a key with `anchored`: true is never moved by a later production.
 A key or a lock with `guarded`: true has a danger around getting to it. A lock with `trapped`: true
 (a mimic, an alarm chest) sets off the trigger inside it when opened; the area inside it carries `bait`: true.
 Areas and keys carry `access_mode` like locks. Areas behind a lock that opens

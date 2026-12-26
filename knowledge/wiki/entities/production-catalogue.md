@@ -56,7 +56,7 @@ instead of adding a new archetype.
 ## Implementation status
 
 All productions are in code as `lock_and_key_productions/rules.py`: `P1a`–`P1c`,
-`P2a`–`P2c`, `P3a`–`P3c`, `P4`, `P5`, `P6`, `P7a`–`P7c`, `P8`, `P9` and `P9b`, each with a
+`P2a`–`P2c`, `P3a`–`P3c`, `P4`, `P5`, `P6`, `P7a`–`P7c`, `P8`–`P11` and `P12a`–`P12b`, each with a
 role (proposal for part 4: `spread`, `filler`, `objective`, `meta`).
 
 They follow the diagrams, with the [[wiki/questions/owner-decisions|owner decisions of 2026-11-26]]
@@ -77,21 +77,21 @@ Details the diagrams leave open, as implemented:
 - A lock opened only by a clue takes its key usage from the clue; no production
   builds one now.
 - P8 skips the entrance lock and needs a primary key to copy its usage from.
-- P10 replaces a secret passage with a secret lock (`bypass`), not where the area behind it has a one-way back; P11 adds a disarm key to a Death trap's fail area;
+- P10 replaces a secret passage with a lock whose only key lies behind it (`bypass`); P11 adds a disarm key to a Death trap's fail area;
   P12a (Quick Choice) and P12b (Cipher, with a clue) put the goal behind a choice of two. P12a, P12b and P7a are `objective`.
 - P1m is the chest around a Tripwire trigger (`trapped`, with a clue; its inside is `bait`). P3's consumable keys
   Ambush's key, and the
   lock and key on the long way from a fail area are `guarded`; no production locks a guarded key away.
-- Tool assist's spare lies behind the lock; P9c replaces it with a secret passage.
+- Tool assist's spare lies behind the lock.
 - P7ao is the Sequence lock of optional content, with one-way ways back instead of a way to the success area.
 - Passages are found from inside (`found_from`); passages and one-way ways back behind a temporary lock are
   `permanent`. They may look alike in the game, but the one-way one is used once.
 - P9 adds the secret passage in both directions and only once per lock. Into a fail
-  area it does so rarely (`RARE_CHANCE`), and not where a one-way back exists: there
-  `P9b` replaces the way back, just as rarely. A passage to a fail area never moves
-  behind another lock.
+  area it does so rarely (`RARE_CHANCE`). Where a one-way way back leads out of the
+  fail area, that stays as the visible way out and P9 adds only the secret way in;
+  where the lock has moved away from the area the way back leads to, it adds nothing.
 - P7a is the only `objective`: it matches the area holding the goal, moves the
-  goal into its success area and adds a secret lock from the fail area to it in the
+  goal into its success area and adds a side lock from the fail area to it in the
   same step ([[wiki/questions/owner-decisions|owner decision 2026-12-25]]). P7b is
   a filler.
 - Fillers have a variant d (P2d, P3d, P4d) that moves a secret passage's

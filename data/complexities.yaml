@@ -12,7 +12,7 @@
 # implemented only:
 # productions   the productions doing it; every production belongs to at least one complexity
 # archetypes    what it can be done to: archetype ids, and for what is not an archetype side-lock, new-area,
-#               goal-key, secret-passage or way-back. Which archetypes apply an enclose complexity is not listed here:
+#               goal-key or secret-passage. Which archetypes apply an enclose complexity is not listed here:
 #               it follows from the productions creating them
 # notes         optional
 #
@@ -104,31 +104,17 @@
   group: extend
   status: implemented
   play_pattern: A hidden way found behind a lock leads around it.
-  only_for: 'failable closed locks with a failable area behind that has no passage or side lock yet'
+  only_for: 'failable locks: closed ones with a failable area behind that has no passage or side lock yet, or ones with a fail area that has a one-way way back'
   productions: [P9]
-  archetypes: [sequence-lock, tool-assist, gambit-puzzle, cipher]
-- id: passage-instead-of-far-side-tool
-  name: Passage instead of the far-side tool
-  group: extend
-  status: implemented
-  play_pattern: The way back changes from a tool left behind the lock to a secret passage, which also leads in.
-  only_for: 'a failable temporary OR lock with a spare tool behind it'
-  productions: [P9c]
-  archetypes: [tool-assist]
-- id: passage-instead-of-way-back
-  name: Passage instead of a one-way way back
-  group: extend
-  status: implemented
-  play_pattern: The one-way way back from a fail area changes to a secret passage, which also leads in.
-  only_for: 'a fail area with a one-way way back'
-  productions: [P9b]
-  archetypes: [way-back]
+  archetypes: [sequence-lock, tool-assist, gambit-puzzle, cipher, death-trap, quick-choice]
+  notes:
+  - Where a one-way way back already leads out, it stays visible and only the way back in is hidden.
 - id: side-lock-instead-of-passage
-  name: Side lock and keys instead of a passage
+  name: Side lock and key instead of a passage
   group: extend
   status: implemented
-  play_pattern: A hidden way becomes a lock with a hidden key in front and an ordinary one behind.
-  only_for: 'a passage that skips a lock, not the only way out and not into a fail area, with no one-way way back from its far end'
+  play_pattern: A hidden way becomes a lock whose key lies behind it.
+  only_for: 'a passage that is not into a fail area'
   productions: [P10]
   archetypes: [secret-passage]
 - id: long-way-from-fail-area

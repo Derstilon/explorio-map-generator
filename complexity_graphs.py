@@ -17,10 +17,9 @@ def key(id: str, inside: str, label: str = 'key', **data) -> dict:
     return {'id': id, 'type': 'key', 'label': label, 'inside': inside, **data}
 
 
-def graph(chain: list, keys=(), passages=(), side_lock=None, way_back_to_passage=None) -> dict:
+def graph(chain: list, keys=(), passages=(), side_lock=None) -> dict:
     """`chain` alternates areas and locks, a list in it being the areas behind one lock. `passages` are
-    (mode, from, to, added), `side_lock` is (from, to): a second lock that the complexity adds. `way_back_to_passage`
-    is (front, behind): a way back that was there becomes a secret passage, so only the direction into `behind` is new."""
+    (mode, from, to, added), `side_lock` is (from, to): a second lock that the complexity adds."""
     nodes, edges = [], []
     previous = []
     for step in chain:
@@ -37,10 +36,6 @@ def graph(chain: list, keys=(), passages=(), side_lock=None, way_back_to_passage
         edges.append({'source': source, 'target': target, 'mode': mode, **({'added': True} if added else {})})
         if mode == 'secret':
             edges.append({**edges[-1], 'source': target, 'target': source})
-    if way_back_to_passage:
-        front, behind = way_back_to_passage
-        edges += [{'source': front, 'target': behind, 'mode': 'secret', 'new_end': True},
-                  {'source': behind, 'target': front, 'mode': 'secret'}]
     if side_lock:
         source, target, *on_line = side_lock
         # on_line: the passage stays as an ordinary way, with the new lock drawn on it
@@ -84,9 +79,7 @@ GRAPHS = {
     'added-clue': one_lock(key('K1', 'A0'), key('K2', 'A0', 'clue', key_type='CLUE', added=True)),
     'guarded-key': one_lock(key('K1', 'A0', 'guarded key', added=True, guarded=True)),
     'secret-passage-around-a-lock': one_lock(passages=[('secret', 'A0', 'A1', True)]),
-    'passage-instead-of-far-side-tool': one_lock(key('K1', 'A0', 'tool'), way_back_to_passage=('A0', 'A1')),
-    'passage-instead-of-way-back': graph([A0, L1, area('A1', outcome='fail')], way_back_to_passage=('A0', 'A1')),
-    'side-lock-instead-of-passage': one_lock(side_lock=('A0', 'A1', 'on_line')),
+    'side-lock-instead-of-passage': one_lock(key('K1', 'A1', added=True), side_lock=('A0', 'A1', 'on_line')),
     'long-way-from-fail-area': outcomes(keys=[key('K1', 'A2', added=True, guarded=True)],
                                         side_lock=('A2', 'A1', 'on_line', 'guarded')),
     'disarm-key': graph([A0, L1, area('A1', outcome='fail')], [key('K1', 'A1', 'disarm key', added=True)],

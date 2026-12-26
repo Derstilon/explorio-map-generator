@@ -67,6 +67,10 @@ const META_EFFECTS = {
   P8: 'adds a key', P9: 'adds a secret passage', P9c: 'replaces the far-side tool with a secret passage',
   P11: 'adds a key that disarms the trap to the fail area', P9b: 'replaces the one-way back with a secret passage (rare)',
 };
+const GROUPS = {
+  enclose: 'Enclosing: a new lock goes in front of something',
+  extend: 'Extending: something is added to an existing lock, key or way',
+};
 const ADDITIONS = { bypass: 'secret lock', clue: 'clue', secret: 'secret passage' };
 const GATE_CASES = [
   ['none active', { NAND: 1, NOR: 1, XNOR: 1 }], ['exactly one', { OR: 1, NAND: 1, XOR: 1 }],
@@ -97,6 +101,7 @@ const COLUMNS = {
 const view = {
   archetypes: [], visible: [], filters: {}, query: '', hideUnused: false, grouped: true, sort: 'matrix', descending: false,
   selected: null, graph: 0, // the shown graph of the selected archetype
+  tab: 'archetypes', complexities: [], complexity: null, // the complexity a link led to
 };
 
 function element(tag, text, className) {
@@ -119,6 +124,8 @@ function readHash() {
   view.sort = params.get('sort') in COLUMNS ? params.get('sort') : 'matrix';
   view.descending = view.sort !== 'matrix' && params.get('dir') === 'desc';
   view.selected = params.get('id');
+  view.tab = params.get('tab') === 'complexities' ? 'complexities' : 'archetypes';
+  view.complexity = params.get('complexity');
   const graphs = view.archetypes.find(({ id }) => id === view.selected)?.graphs || [];
   view.graph = Math.max(0, graphs.findIndex((_, index) => String(index + 1) === params.get('graph')));
 }
@@ -132,6 +139,8 @@ function writeHash() {
   if (view.sort !== 'matrix') params.set('sort', view.sort);
   if (view.descending) params.set('dir', 'desc');
   if (view.selected) params.set('id', view.selected);
+  if (view.tab !== 'archetypes') params.set('tab', view.tab);
+  if (view.tab === 'complexities' && view.complexity) params.set('complexity', view.complexity);
   if (view.graph) params.set('graph', view.graph + 1);
   history.replaceState(null, '', `#${params}`);
 }
@@ -169,6 +178,7 @@ function render() {
   renderControls();
   renderRows();
   renderDetail();
+  showTab();
   writeHash();
 }
 
@@ -186,9 +196,93 @@ function renderControls() {
     const active = th.dataset.column === view.sort;
     th.setAttribute('aria-sort', !active ? 'none' : view.descending ? 'descending' : 'ascending');
   });
+}
+
+function countText() {
+  if (view.tab === 'complexities') {
+    const proposed = view.complexities.filter(({ status }) => status === 'proposed').length;
+    return `${view.complexities.length} complexities · ${view.complexities.length - proposed} implemented · ${proposed} proposed`;
+  }
   const unused = view.visible.filter((archetype) => !isUsed(archetype)).length;
-  $('count').textContent = `${view.visible.length} of ${view.archetypes.length} archetypes`
+  return `${view.visible.length} of ${view.archetypes.length} archetypes`
     + ` · ${view.visible.length - unused} created by the generator · ${unused} unused`;
+}
+
+// ---------- complexities ----------
+
+// The filters and the list belong to the archetypes.
+function showTab() {
+  const complexities = view.tab === 'complexities';
+  $('browser').hidden = complexities;
+  $('complexities').hidden = !complexities;
+  document.querySelectorAll('#sidebar section').forEach((section) => { section.hidden = complexities; });
+  document.querySelectorAll('#tabs button').forEach((button) => {
+    button.setAttribute('aria-pressed', button.dataset.tab === view.tab);
+  });
+  document.querySelectorAll('#complexities article').forEach((card) => {
+    card.classList.toggle('linked', card.dataset.id === view.complexity);
+  });
+  $('count').textContent = countText();
+  if (complexities) document.querySelector('#complexities article.linked')?.scrollIntoView({ block: 'nearest' });
+}
+
+function openArchetype(id) {
+  view.tab = 'archetypes';
+  select(id);
+  showTab();
+}
+
+function openComplexity(id) {
+  Object.assign(view, { tab: 'complexities', complexity: id });
+  showTab();
+  writeHash();
+}
+
+function linkButton(name, open) {
+  const button = Object.assign(element('button', name), { type: 'button' });
+  button.addEventListener('click', open);
+  return button;
+}
+
+// A term and its comma-separated links; targets that are not archetypes have no id and stay plain text.
+function linkRow(term, links, open) {
+  const list = element('dd');
+  links.forEach(({ id, name }, index) => {
+    if (index) list.append(', ');
+    list.append(id ? linkButton(name, () => open(id)) : name);
+  });
+  if (!links.length) list.append('nothing');
+  return [element('dt', term), list];
+}
+
+function complexityCard(complexity) {
+  const { id, name, group, status, play_pattern: pattern, productions, notes } = complexity;
+  const card = element('article');
+  card.dataset.id = id;
+  const tags = element('div');
+  tags.append(element('span', status, `tag ${status}`), ...(productions.length ? [element('span', productions.join(', '), 'tag')] : []));
+  const links = element('dl', undefined, 'links');
+  if (status === 'proposed') {
+    if (complexity.candidates.length) links.append(...linkRow('Could be served by', complexity.candidates, openArchetype));
+  } else {
+    if (group === 'enclose') links.append(...linkRow('Applied by', complexity.applied_by, openArchetype));
+    links.append(...linkRow(group === 'enclose' ? 'Can enclose' : 'Can extend', complexity.targets, openArchetype));
+  }
+  card.append(element('h3', name), tags, element('p', pattern), links, ...notes.map((note) => element('p', note, 'hint')));
+  return card;
+}
+
+function buildComplexities() {
+  $('complexities').append(...Object.entries(GROUPS).flatMap(([group, title]) => {
+    const cards = element('div', undefined, 'cards');
+    cards.append(...view.complexities.filter((complexity) => complexity.group === group).map(complexityCard));
+    return [element('h2', title), cards];
+  }));
+  document.querySelectorAll('#tabs button').forEach((button) => button.addEventListener('click', () => {
+    Object.assign(view, { tab: button.dataset.tab, complexity: null });
+    showTab();
+    writeHash();
+  }));
 }
 
 function groupHeader(shape) {
@@ -314,6 +408,8 @@ function renderDetail() {
   );
   $('detail-pattern').textContent = archetype.play_pattern || `Not usable: ${archetype.unusable_reason}`;
   $('detail-details').textContent = archetype.details;
+  $('detail-complexities').replaceChildren(...linkRow('Applied as', archetype.applied_as, openComplexity),
+    ...linkRow('Can receive', archetype.can_receive, openComplexity));
   $('detail-mechanics').textContent = archetype.mechanics;
   $('detail-combination').replaceChildren(...Object.entries(DIMENSIONS).flatMap(([dimension, { name, values }]) => {
     const value = archetype.combination[dimension];
@@ -397,17 +493,20 @@ function buildControls() {
 async function start() {
   linkViews('archetypes');
   try {
-    const response = await fetch('api/archetypes');
-    if (!response.ok) throw new Error(response.statusText);
-    view.archetypes = await response.json();
+    [view.archetypes, view.complexities] = await Promise.all(['api/archetypes', 'api/complexities'].map(async (url) => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(response.statusText);
+      return response.json();
+    }));
   } catch (error) {
     $('error').textContent = `Loading the archetypes failed: ${error.message}`;
     $('error').hidden = false;
     // nothing to list, filter or show
-    document.querySelectorAll('#sidebar section, #browser').forEach((part) => { part.hidden = true; });
+    document.querySelectorAll('#sidebar section, #browser, #tabs').forEach((part) => { part.hidden = true; });
     return;
   }
   buildControls();
+  buildComplexities();
   readHash();
   render();
   // render() updates the hash with replaceState, which fires no hashchange; this reacts to edits and back/forward

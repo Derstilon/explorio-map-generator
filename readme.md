@@ -51,6 +51,8 @@ Main methodology used is Lock and Key system implemented with Graph grammars as 
 -   `data/archetypes.yaml` holds one abstract puzzle archetype per lock/key combination (96); `archetypes.py`
     loads and validates it when the generator starts, and every generated lock carries its archetype id. The
     archetypes a production creates also describe their mechanics, gate cases, neighbours and lock and key options
+-   `data/complexities.yaml` lists what productions do with a lock (enclose it, extend it) and which archetypes
+    that can be done to, plus proposed concepts; the Archetypes view shows both directions
 -   `tools/import_archetype_sheet.py` seeded the file from the product sheet CSV; the file is edited by hand
     since, so the script refuses to overwrite it without `--force`
 

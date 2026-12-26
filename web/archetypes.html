@@ -32,7 +32,13 @@
   </aside>
 
   <main id="archetypes">
-    <header id="status"><span id="count" aria-live="polite"></span></header>
+    <header id="status">
+      <div id="tabs" role="group" aria-label="Show">
+        <button type="button" data-tab="archetypes">Archetypes</button>
+        <button type="button" data-tab="complexities">Complexities</button>
+      </div>
+      <span id="count" aria-live="polite"></span>
+    </header>
     <p id="error" class="error" hidden></p>
     <div id="browser">
       <div id="list">
@@ -63,6 +69,8 @@
         <h3>What it does</h3>
         <p id="detail-pattern"></p>
         <p id="detail-details"></p>
+        <h3>Complexities</h3>
+        <dl id="detail-complexities" class="links"></dl>
         <h3>How the lock works</h3>
         <p id="detail-mechanics"></p>
         <dl id="detail-combination"></dl>
@@ -81,6 +89,10 @@
           <ul></ul>
         </section>
       </article>
+    </div>
+    <div id="complexities" hidden>
+      <p class="hint">An archetype is what a lock is. A complexity is what a production does with a lock relative to
+        what is already in the graph.</p>
     </div>
   </main>
 

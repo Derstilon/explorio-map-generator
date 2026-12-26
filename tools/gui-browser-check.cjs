@@ -557,7 +557,7 @@ async function download(page, buttonId) {
     (await page.textContent('#detail-name')) === 'Tool assist' && (await shown()).startsWith('Graph 2 of 3'), await shown());
   await page.evaluate(() => select('ambush-at-the-gate'));
   check('archetypes: another archetype starts at its first graph, and shows the ambush key',
-    (await shown()).startsWith('Graph 1 of 2') && (await page.textContent('#plan .plan-key')) === 'K1consumable',
+    (await shown()).startsWith('Graph 1 of 2') && (await page.textContent('#plan .plan-key')) === 'K1guarded, consumable',
     `${await shown()} ${await page.textContent('#plan .plan-key')}`);
   await page.evaluate(() => select('sequence-lock'));
   await page.screenshot({ path: screenshotPath.replace(/\.png$/, '-archetypes.png') });
@@ -578,6 +578,21 @@ async function download(page, buttonId) {
   await page.click('#views a[data-view="archetypes"]');
   await page.waitForSelector('#rows tr[data-id]');
   check('the archetypes link returns to the same list', (await rowNames()).startsWith('Tool assist,Quick Choice,Gate Lock'), await rowNames());
+
+  await page.goto(`${baseUrl}archetypes.html#id=locked-chest`);
+  await page.waitForSelector('#detail-complexities button');
+  const chest = await page.$$eval('#detail-complexities dd', (terms) => terms.map((term) => term.textContent));
+  check('archetypes: the detail names what it is applied as and can receive', chest.join(' / ')
+    === 'New way, Lock moved deeper, Key locked away, Trapped container / Lock moved deeper, Key locked away, One more key, Added clue',
+    chest.join(' / '));
+  await page.click('#detail-complexities button:text("One more key")');
+  check('complexities: a link from an archetype opens its card, without the filters',
+    (await page.textContent('#complexities article.linked h3')) === 'One more key' && (await page.isHidden('#browser'))
+    && (await page.isHidden('#filters')) && (await page.$$('#complexities article')).length === 23);
+  await page.screenshot({ path: screenshotPath.replace(/\.png$/, '-complexities.png') });
+  await page.click('#complexities article[data-id="disarm-key"] button');
+  check('complexities: a link to an archetype opens it',
+    (await page.textContent('#detail-name')) === 'Death Trap' && (await page.isVisible('#browser')));
 
   // a failed load, on a page of its own: the browser logs the failed request as an error
   const failing = await browser.newPage();

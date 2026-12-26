@@ -15,6 +15,10 @@ Newest completed operations appear first.
 
 Navigation: [[index|Wiki index]] · [[overview|Vault overview]] · [[hot|Recent context]]
 
+## [2026-12-26] save | Lock complexities
+
+- New page [[wiki/concepts/lock-complexities|Lock complexities]]; owner decisions on complexities and guarded keys.
+
 ## [2026-11-23] save | Owner decisions: generation order, WFC, levitation, biome names
 
 - Operation: `save-explorio-owner-decisions-20261123`

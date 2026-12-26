@@ -6,6 +6,7 @@ on 127.0.0.1. Endpoints:
 - GET /archetypes.html  the archetype view
 - GET /<file>           static files from web/
 - GET /api/productions  production names, sheet numbers, roles and descriptions
+- GET /api/complexities every complexity (see archetype_view.complexity_list)
 - GET /api/archetypes   every archetype with its example graph (see archetype_view.archetype_list)
 - GET /api/derive?seed=42&steps=9&w_P1a=1&w_P2a=0&env=1&enc=1
                         derivation frames and export JSON (see story_export.derive)
@@ -22,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from archetype_view import archetype_list
+from archetype_view import archetype_list, complexity_list
 from main import PRODUCTIONS
 from story_export import derive
 
@@ -74,6 +75,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if url.path == '/api/archetypes':
             self.send_json(HTTPStatus.OK, archetype_list())
+            return
+        if url.path == '/api/complexities':
+            self.send_json(HTTPStatus.OK, complexity_list())
             return
         if url.path == '/api/derive':
             try:

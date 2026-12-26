@@ -1076,6 +1076,7 @@
   - 'Keys: fixed traps (panels, plates, ropes), never items the player carries. The clue is not an input of the gate.'
   - 'The fail area may hold something that disarms the trap for good, as a consolation for the fall. It is not one of the
     lock''s inputs.'
+  - 'There can be more than one trap key: a further one is the same kind of trap again.'
 - id: guarded-crossing
   combination:
     key_usage: REUSABLE
@@ -1172,6 +1173,7 @@
   notes:
   - 'Lock: a portcullis, a falling slab, a collapse.'
   - 'Keys: a one-time trigger: a wire, a rune, a brittle vial.'
+  - 'There can be more than one trap key: a further one is the same kind of trap again.'
 - id: suppress-all
   combination:
     key_usage: CONSUMABLE

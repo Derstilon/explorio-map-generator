@@ -80,8 +80,8 @@ Details the diagrams leave open, as implemented:
 - P10 replaces a secret passage with a secret lock (`bypass`), not where the area behind it has a one-way back; P11 adds a disarm key to a Death trap's fail area;
   P12a (Quick Choice) and P12b (Cipher, with a clue) put the goal behind a choice of two. P12a, P12b and P7a are `objective`.
 - P1m is the chest around a Tripwire trigger (`trapped`, with a clue; its inside is `bait`). P3's consumable keys
-  and Ambush's key are
-  `guarded`; no production locks a guarded key away.
+  Ambush's key, and the
+  lock and key on the long way from a fail area are `guarded`; no production locks a guarded key away.
 - Tool assist's spare lies behind the lock; P9c replaces it with a secret passage.
 - P7ao is the Sequence lock of optional content, with one-way ways back instead of a way to the success area.
 - Passages are found from inside (`found_from`); passages and one-way ways back behind a temporary lock are

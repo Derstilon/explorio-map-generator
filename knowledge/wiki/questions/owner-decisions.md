@@ -38,7 +38,8 @@ What a production does with a lock relative to the graph is a
 [[wiki/concepts/lock-complexities|complexity]], kept apart from the archetype and linked to it both ways. Both what
 productions do today and proposed concepts are listed; proposed ones have no productions or details. Each complexity, proposed
 ones too, has a schematic graph in the GUI that only shows the idea: what it adds is tinted, and a new lock comes without its keys. Adding a clue and making
-a key guarded are complexities; trap keys stay archetype-specific.
+a key guarded are complexities; trap keys stay archetype-specific, except that one more trap added to a NOR trap lock
+counts as One more key: it locks the same thing.
 A complexity is told apart by what gets locked, not how: Guarded key puts the danger on getting a key (of any
 archetype), Guarded approach on a lock that stays in place. Locking away a side lock stays as it is.
 

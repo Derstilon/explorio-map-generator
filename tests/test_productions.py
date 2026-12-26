@@ -488,6 +488,19 @@ def test_variant_d_moves_the_passage_entrance_behind_the_new_lock(name):
     assert G.nodes[entrance]['access_mode'] != AccessMode.FAILABLE
 
 
+@pytest.mark.parametrize('name', ['P2d', 'P3d', 'P4d'])
+def test_a_lock_in_front_of_a_passage_entrance_gets_no_more_keys_or_clues(name):
+    G, _ = graph_with_passage()
+    before = set(G.nodes)
+    assert PRODUCTIONS[name].apply(G, Random(0))
+    [lock], _, _ = new_nodes(G, before)
+    assert G.nodes[lock]['skippable']
+    keys = set(G.nodes[lock]['keys'])
+    for seed in range(20):
+        PRODUCTIONS['P8'].apply(G, Random(seed))
+    assert G.nodes[lock]['keys'] == keys
+
+
 def test_variant_d_needs_a_passage_entrance_in_the_area():
     G = base_graph()
     assert PRODUCTIONS['P2d'].apply(G, Random(0)) is False

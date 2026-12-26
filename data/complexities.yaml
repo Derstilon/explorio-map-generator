@@ -77,8 +77,8 @@
   group: extend
   status: implemented
   play_pattern: An existing lock asks for one more key.
-  only_for: 'locks with fewer than 3 inputs. Closed AND locks that cannot be failed and are not trapped get one more key;
-    NOR trap locks get one more trap'
+  only_for: 'locks with fewer than 3 inputs that do not guard a passage entrance. Closed AND locks that cannot be failed
+    and are not trapped get one more key; NOR trap locks get one more trap'
   productions: [P8]
   archetypes: [locked-chest, death-trap, tripwire-trap]
 - id: added-clue
@@ -86,7 +86,8 @@
   group: extend
   status: implemented
   play_pattern: A lock comes with a hint that does not act on it.
-  only_for: 'locks with something to find out; added later only to a lock that is not OR and not a closed AND'
+  only_for: 'locks with something to find out; added later only to a lock that is not OR, not a closed AND and does not
+    guard a passage entrance'
   productions: [P8, P1m, P3a, P3b, P3c, P3d, P7c, P12b]
   archetypes: [locked-chest, pick-your-poison, ambush-at-the-gate, death-trap, cipher]
 - id: guarded-key

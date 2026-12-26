@@ -5,8 +5,9 @@ with a key, ...) with find_isomorphisms, picks one match with the seeded RNG
 and rewrites the graph around it. Variants a/b/c insert the new lock in front
 of a new empty area (a), an existing closed lock (b) or an existing key (c).
 Fillers also have a variant d: it moves the entrance of a secret passage from
-the matched area behind the new lock. A passage never moves into a failable area
-or behind a failable lock, so Death trap has no variant d.
+the matched area behind the new lock, which is `skippable`: the passage's far end
+is reachable without opening it, so it gets no more keys or clues. A passage never moves into a failable area or behind
+a failable lock, so Death trap has no variant d.
 
 Numbering follows the product sheet (owner decision 2026-11-26): 4 = Ambush,
 5 = Tripwire. Where the sheet and productions.md disagree on a lock's
@@ -274,6 +275,9 @@ def move_passage_entrance(G, match, new_area):
     """Variant d: rebind the matched passage's entrance from the matched area to new_area."""
     if 'exit' not in match:
         return
+    # the passage's far end is reachable without the lock it moves behind, so that lock gets no more keys or clues
+    for lock in G.predecessors(new_area):
+        G.nodes[lock]['skippable'] = True
     area, exit_area = match['area'], match['exit']
     forward, backward = dict(G.edges[area, exit_area]), dict(G.edges[exit_area, area])
     G.remove_edges_from([(area, exit_area), (exit_area, area)])
@@ -428,15 +432,15 @@ def disarm(G, rng, match):
 
 
 def complexity_pattern() -> nx.DiGraph:
-    """A lock in an area that can take one more key: not OR, not the entrance, and not failable unless it is a NOR
-    lock, whose keys are all traps.
+    """A lock in an area that can take one more key: not OR, not the entrance, not skippable, and not failable unless
+    it is a NOR lock, whose keys are all traps.
 
     The production also needs the lock to have a primary key and fewer than 3 inputs (can_take_a_key).
     """
     def fits(data):
         return (data['logic_gate'] != LogicGate.OR
                 and (data['access_mode'] != FAILABLE or data['logic_gate'] == LogicGate.NOR)
-                and data['open_mode'] != OpenMode.DUNGEON and not data.get('trapped'))
+                and data['open_mode'] != OpenMode.DUNGEON and not data.get('trapped') and not data.get('skippable'))
     return area_with('lock', where=fits)
 
 

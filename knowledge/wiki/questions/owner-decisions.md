@@ -38,6 +38,11 @@ Some passages are secret from both sides, by chance; the rest only from outside.
 a fail area that has no other way out. In the generator that is a fail area without a one-way way back: the long way
 through a side lock does not count. The chance is one in four (`BOTH_SIDES_CHANCE`, not set by the owner).
 
+### A lock in front of a passage entrance gets no more keys or clues
+
+A lock added by P2d, P3d or P4d can always be skipped, as the passage's far end is reachable without opening it. It is
+marked `skippable`, and complexity increase (P8) leaves it alone.
+
 ### A trapped chest is never moved
 
 No production puts a trapped chest's lock behind a new lock (the chest is `anchored`). A later content step is expected

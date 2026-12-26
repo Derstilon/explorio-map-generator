@@ -20,7 +20,8 @@ in the game; a one-way way back is used once (its entrance opens, crumbles and s
 A lock with `bypass`: true is a second way past something, the long way from a fail area (`costly`: true) or a lock
 in place of a secret passage, opened from behind; it has no archetype. A key with `disarms`: true makes a trap harmless for good: it has an `unlocks`
 edge to the trap's lock, but it is not an input of its gate and does not open it.
-A lock or a key with `anchored`: true is never moved by a later production.
+A lock or a key with `anchored`: true is never moved by a later production. A lock with `skippable`: true stands in
+front of a secret passage's entrance: the passage leads to an area that is reachable without opening it.
 A key or a lock with `guarded`: true has a danger around getting to it. A lock with `trapped`: true
 (a mimic, an alarm chest) sets off the trigger inside it when opened; the area inside it carries `bait`: true.
 Areas and keys carry `access_mode` like locks. Areas behind a lock that opens

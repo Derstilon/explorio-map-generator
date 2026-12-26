@@ -1061,7 +1061,7 @@
   details: A crossing where the floor itself is the enemy. The player wins by leaving the wrong input alone; touching it
     drops them somewhere they have to get out of, and the trap is still armed when they return.
   mechanics: The wrong input is never used up and the drop resets, so the trap can be sprung any number of times. A clue
-    tells the wrong input apart.
+    tells the wrong input apart. Past the trap, a one-way way back leads out, straight or through the fail area.
   gate_cases:
     none_active: The way across is safe.
     one_active: The floor gives way into the fail area; the player climbs back and tries again.
@@ -1353,7 +1353,7 @@
   - pick the right rune while the floor drops away; the wrong one drops the player into the cellar to climb back
   details: A quick pick between a right input and a wrong one, made under pressure. A wrong pick is a setback, never a loss.
   mechanics: Neither input is used up. The right one opens the way for a while; the wrong one drops the player into a fail
-    area with a way back to try again. Past the right side, a one-way way back leads out.
+    area with a way back to try again. Past the right side, a one-way way back leads out, straight or through the fail area.
   gate_cases:
     none_active: Shut.
     one_active: The right one opens the way; the wrong one drops the player.

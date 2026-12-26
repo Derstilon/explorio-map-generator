@@ -38,6 +38,32 @@ Some passages are secret from both sides, by chance; the rest only from outside.
 a fail area that has no other way out. In the generator that is a fail area without a one-way way back: the long way
 through a side lock does not count. The chance is one in four (`BOTH_SIDES_CHANCE`, not set by the owner).
 
+### Ways back behind a temporary failable lock with consumable keys
+
+A rule for later productions; none builds such a lock today (Tool assist is temporary and failable with consumable keys,
+but has no fail area). It takes the setup of a permanent lock, a side lock from the fail area to the success area, plus a
+key in the success area that leads back to the area before the lock.
+
+### A lock in front of a passage entrance gets no more keys or clues
+
+A lock added by P2d, P3d or P4d can always be skipped, as the passage's far end is reachable without opening it. It is
+marked `skippable`, and complexity increase (P8) leaves it alone.
+
+No required content goes behind it: it is treated like a failable node. The lock is OPTIONAL and the area behind it is
+FAILABLE, so objective and trap productions and passage moves skip that area, and what is built there later is FAILABLE
+too. Optional content may still go there.
+
+### A trapped chest is never moved
+
+No production puts a trapped chest's lock behind a new lock (the chest is `anchored`). A later content step is expected
+to collapse the lock, the inside and the trigger into one realistic trigger.
+
+### Both areas behind a temporary failable lock lead back
+
+Behind a failable lock that shuts again and has reusable keys (P7c Death trap, P12a Quick Choice), the fail area and the
+success area each have a one-way way back. The seed picks between two shapes: both lead straight to the area before the
+lock, or the success area leads to the fail area and on from there.
+
 ### Complexities are their own category
 
 What a production does with a lock relative to the graph is a
@@ -101,7 +127,8 @@ chest may go around a Tripwire's trigger (P1m): it is `trapped`, opening it sets
 and nothing else is ever built inside it. Death trap's trap keys stay where they are; a Sequence Lock's trap key is not
 put in a chest, as it only acts when used on its lock. `guarded` is only a mark: placing a
 danger there is the content step's job, and the generator does not read it. A trapped
-chest's clue is never moved: it stays on the way to the chest, even when the chest moves deeper.
+chest's clue is never moved: it stays on the way to the chest, even when the chest moves deeper. *(The chest no longer
+moves, 2026-12-26.)*
 
 ### Failing a Sequence Lock that holds the goal leads the long way round
 
@@ -147,8 +174,8 @@ lock. Later this should depend on the flavour, see
 ### One name for the area a failed lock leads to: fail area
 
 It replaces "trap area" (P7a) and "killzone" (P7c); the outcome is `fail`. Death trap
-forces the player into its fail area, so P7c adds a one-way back to the area before
-the lock. Sequence lock only opens its fail area, so it needs none.
+forces the player into its fail area, so P7c adds one-way ways back from both
+areas (see below for where they lead). Sequence lock only opens its fail area, so it needs none.
 
 ### Trap keys and clues
 

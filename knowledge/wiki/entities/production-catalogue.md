@@ -79,10 +79,14 @@ Details the diagrams leave open, as implemented:
 - P8 skips the entrance lock and needs a primary key to copy its usage from.
 - P10 replaces a secret passage with a lock whose only key lies behind it (`bypass`); P11 adds a disarm key to a Death trap's fail area;
   P12a (Quick Choice) and P12b (Cipher, with a clue) put the goal behind a choice of two. P12a, P12b and P7a are `objective`.
-- P1m is the chest around a Tripwire trigger (`trapped`, with a clue; its inside is `bait`). P3's consumable keys
+- P1m is the chest around a Tripwire trigger (`trapped`, with a clue; its inside is `bait`; never moved). P3's consumable keys
   Ambush's key, and the
   lock and key on the long way from a fail area are `guarded`; no production locks a guarded key away.
 - Tool assist's spare lies behind the lock.
+- Death trap and Quick Choice have one-way ways back from both areas: each to the area before the lock, or from the
+  success area through the fail area (picked by the seed). A temporary failable lock with consumable keys and a fail area
+  is not built yet; the [[wiki/questions/owner-decisions|rule for it]] is a side lock from the fail area to the success
+  area and a key in the success area that leads back.
 - P7ao is the Sequence lock of optional content, with one-way ways back instead of a way to the success area.
 - Passages are found from inside (`found_from`) and are secret from outside, or by chance from both sides
   (`secret_from`, `BOTH_SIDES_CHANCE`), but never from inside a fail area that has no one-way way back. Passages and
@@ -96,6 +100,7 @@ Details the diagrams leave open, as implemented:
   same step ([[wiki/questions/owner-decisions|owner decision 2026-12-25]]). P7b is
   a filler.
 - Fillers have a variant d (P2d, P3d, P4d) that moves a secret passage's
-  entrance behind the new lock; a passage never moves into a failable area or
-  behind a failable lock (so Death trap has no variant d), and P9 does not add a
+  entrance behind the new lock, which is `skippable`, OPTIONAL and takes no more keys or clues. The area behind it is
+  FAILABLE, like content the player can lose, so nothing needed is built there; a passage never moves out of a failable
+  area or behind a failable lock (so Death trap has no variant d), and P9 does not add a
   passage again where one was moved away.

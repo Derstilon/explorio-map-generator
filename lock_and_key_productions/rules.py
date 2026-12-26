@@ -5,8 +5,10 @@ with a key, ...) with find_isomorphisms, picks one match with the seeded RNG
 and rewrites the graph around it. Variants a/b/c insert the new lock in front
 of a new empty area (a), an existing closed lock (b) or an existing key (c).
 Fillers also have a variant d: it moves the entrance of a secret passage from
-the matched area behind the new lock. A passage never moves into a failable area
-or behind a failable lock, so Death trap has no variant d.
+the matched area behind the new lock, which is `skippable`: the passage's far end
+is reachable without opening it, so it is OPTIONAL and gets no more keys or clues, and the area behind it is FAILABLE:
+nothing needed is ever built there. A passage never moves out of a failable area, or behind a failable lock, so
+Death trap has no variant d.
 
 Numbering follows the product sheet (owner decision 2026-11-26): 4 = Ambush,
 5 = Tripwire. Where the sheet and productions.md disagree on a lock's
@@ -20,7 +22,7 @@ lock, `meta` tunes an existing lock.
 Access: a production's new areas and keys take the access mode (`X` in
 productions.md) of the matched area, lock or key unless the production sets
 one. FAILABLE means two different things: on an area or key, content the player
-can lose access to; on a lock, that the lock itself can be failed. Only P5, P6
+can lose access to or skip past; on a lock, that the lock itself can be failed. Only P5, P6
 and P7 build failable locks. An ordinary lock in failable content (a chest in a
 failable area) is OPTIONAL and keeps its archetype.
 
@@ -40,6 +42,9 @@ already. P10 puts one in place of a secret passage, with its only key behind it.
 
 P11 puts a key in a Death trap's fail area that `disarms` the trap: a consolation for falling.
 
+A failable lock that shuts again and has reusable keys (Death trap, Quick choice) leaves no one behind it: both its
+areas have a one-way way back.
+
 Required content gets a choice of two (P12a, P12b) only where a wrong pick cannot lose the goal: it can be retried, or
 the fail area leads on. Such a lock and its right key are `anchored`: no production moves them apart.
 
@@ -52,8 +57,8 @@ the lock and key on the long way from a fail area are guarded, which is their pr
 another lock.
 
 P1m puts a chest around a Tripwire's trigger: the chest is `trapped`, so opening it (with a key of its own, needed for
-nothing else) sets the trigger off. It always comes with a clue. The area inside the chest is `bait`: no production
-builds in it, so nothing the player needs is ever in there, and it may hold a trap key alone.
+nothing else) sets the trigger off. It always comes with a clue, and it is never moved. The area inside the chest is
+`bait`: no production builds in it, so nothing the player needs is ever in there, and it may hold a trap key alone.
 
 Rare matches: a secret passage into a fail area is unusual, so P9 uses such a match only with RARE_CHANCE.
 """
@@ -179,6 +184,7 @@ def trapped_chest(G, rng, match):
     """A chest around a trap key: opening the chest sets the trigger off."""
     area, lock, behind, _ = lock_in_front(G, match, LogicGate.AND, LockState.CLOSED, OpenMode.PERMANENT)
     G.nodes[lock]['trapped'] = True
+    G.nodes[lock]['anchored'] = True  # the chest stays by the clue and the key to it
     G.nodes[behind]['bait'] = True
     # nobody has to open this chest, wherever it stands
     Key.add_new_key(G, C, PRIMARY, lock, area, OPTIONAL)
@@ -203,9 +209,9 @@ def ambush(G, rng, match):
     area = match['area']
     lock = add_lock(G, area, LogicGate.XOR, LockState.OPEN, OpenMode.TEMPORARY, OPTIONAL)
     behind = Access.add_new_access(G, lock, OPTIONAL)
-    # this key reopens the way after the fight; what holds it open on entry and shuts it is not part of the graph
-    G.nodes[Key.add_new_key(G, C, PRIMARY, lock, behind, OPTIONAL)]['guarded'] = True
     move_passage_entrance(G, match, behind)
+    # this key reopens the way after the fight; what holds it open on entry and shuts it is not part of the graph
+    G.nodes[Key.add_new_key(G, C, PRIMARY, lock, behind)]['guarded'] = True
 
 
 def tripwire(G, rng, match):
@@ -244,11 +250,18 @@ def add_return(G, behind, area):
     G.add_edge(behind, area, mode='returns', **permanence(G, behind))
 
 
+def add_ways_back(G, rng, area, fail, success):
+    """A way back from both areas behind a lock in `area`. The success area's leads there too or, picked with rng,
+    to the fail area and on from there."""
+    add_return(G, fail, area)
+    add_return(G, success, rng.choice((fail, area)))
+
+
 def add_secret_passage(G, rng, area, behind):
     """A secret passage both ways; the edge from `area` is its entrance.
 
     Where a one-way way back already leads from `behind` to `area`, it stays as the way out and only the entrance is
-    added. A passage never moves into a failable area or behind a failable lock.
+    added. A passage never moves out of a failable area or behind a failable lock.
     """
     only_way_out = (G.nodes[behind].get('outcome') == 'fail'
                     and not any(mode == 'returns' for _, _, mode in G.out_edges(behind, data='mode')))
@@ -263,6 +276,10 @@ def move_passage_entrance(G, match, new_area):
     """Variant d: rebind the matched passage's entrance from the matched area to new_area."""
     if 'exit' not in match:
         return
+    # the passage's far end is reachable without the lock it moves behind: nothing needed may depend on opening it
+    for lock in G.predecessors(new_area):
+        G.nodes[lock].update(skippable=True, access_mode=OPTIONAL)
+    G.nodes[new_area]['access_mode'] = FAILABLE
     area, exit_area = match['area'], match['exit']
     forward, backward = dict(G.edges[area, exit_area]), dict(G.edges[exit_area, area])
     G.remove_edges_from([(area, exit_area), (exit_area, area)])
@@ -351,8 +368,7 @@ def quick_choice(G, rng, match):
     area = match['area']
     fail, success = add_choice_of_two(G, area, OpenMode.TEMPORARY, R)
     move(G, match['goal'], area, success)
-    add_return(G, fail, area)
-    add_return(G, success, area)  # the lock shuts again behind the player
+    add_ways_back(G, rng, area, fail, success)
 
 
 def cipher(G, rng, match):
@@ -379,9 +395,9 @@ def death_trap(G, rng, match):
     lock = add_lock(G, area, LogicGate.NOR, LockState.CLOSED, OpenMode.TEMPORARY, FAILABLE)
     add_trap_key(G, R, lock, area, OPTIONAL)
     Key.add_new_key(G, R, CLUE, lock, area, OPTIONAL)
-    _, fail = two_outcomes(G, area, lock, ('success', OPTIONAL), ('fail', FAILABLE))
+    success, fail = two_outcomes(G, area, lock, ('success', OPTIONAL), ('fail', FAILABLE))
     # failing forces the player in, so there has to be a way out to retry
-    add_return(G, fail, area)
+    add_ways_back(G, rng, area, fail, success)
 
 
 def primary_key(G, lock):
@@ -418,15 +434,15 @@ def disarm(G, rng, match):
 
 
 def complexity_pattern() -> nx.DiGraph:
-    """A lock in an area that can take one more key: not OR, not the entrance, and not failable unless it is a NOR
-    lock, whose keys are all traps.
+    """A lock in an area that can take one more key: not OR, not the entrance, not skippable, and not failable unless
+    it is a NOR lock, whose keys are all traps.
 
     The production also needs the lock to have a primary key and fewer than 3 inputs (can_take_a_key).
     """
     def fits(data):
         return (data['logic_gate'] != LogicGate.OR
                 and (data['access_mode'] != FAILABLE or data['logic_gate'] == LogicGate.NOR)
-                and data['open_mode'] != OpenMode.DUNGEON and not data.get('trapped'))
+                and data['open_mode'] != OpenMode.DUNGEON and not data.get('trapped') and not data.get('skippable'))
     return area_with('lock', where=fits)
 
 
@@ -584,10 +600,10 @@ PRODUCTION_LIST = [
     Production('P7b', '7b', 'filler', 'Gambit: one failable lock in front of two equal areas, one opens for good',
                SAFE_AREA, gambit),
     Production('P7c', '7c', 'filler', 'Death trap: a failable NOR lock with a trap key beside another key and a clue, '
-               'in front of a success area and a fail area that returns to the area before it', SAFE_AREA, death_trap,
+               'in front of a success area and a fail area, both with a way back', SAFE_AREA, death_trap,
                beside_a_key),
     Production('P12a', '12a', 'objective', 'Quick choice: the goal moves behind a choice of two that can be retried: a '
-               'wrong pick drops into a fail area that returns', SAFE_AREA_WITH_GOAL, quick_choice),
+               'wrong pick drops into a fail area; both areas have a way back', SAFE_AREA_WITH_GOAL, quick_choice),
     Production('P12b', '12b', 'objective', 'Cipher: the goal moves behind a choice of two made once; the fail area '
                'leads there too, the long way', SAFE_AREA_WITH_GOAL, cipher),
     Production('P8', '8', 'meta', 'Complexity increase: one more key on a non-OR lock with fewer than 3 keys, not '

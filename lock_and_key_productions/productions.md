@@ -189,7 +189,7 @@ Rule for locking two areas[1] of equal importance behind a lock[1] that will ope
 
 ### 7c - Death trap
 
-Rule for locking success area[1] and fail area[1] behind a lock[1] that will froce player into fail area[1] if they fail to open the lock[1]. A one-way way back lets the player escape the fail area[1] and try again.
+Rule for locking success area[1] and fail area[1] behind a lock[1] that will froce player into fail area[1] if they fail to open the lock[1]. A one-way way back lets the player escape the fail area[1] and try again. The success area[1] has a one-way way back too, straight to the area before the lock or through the fail area[1].
 
 <div style='background:rgb(236,236,254)'>
 

@@ -134,8 +134,9 @@ function writeHash() {
 // ---------- list ----------
 
 function matchesQuery(archetype) {
-  const text = [archetype.name, archetype.id, archetype.play_pattern, archetype.unusable_reason, ...archetype.examples]
-    .join('\n').toLowerCase();
+  const text = [archetype.name, archetype.id, archetype.play_pattern, archetype.unusable_reason, ...archetype.examples,
+    archetype.details, archetype.mechanics, ...archetype.gate_cases, ...archetype.differs_from.map(({ text }) => text),
+    ...archetype.notes].join('\n').toLowerCase();
   return view.query.toLowerCase().split(/\s+/).every((word) => text.includes(word));
 }
 
@@ -212,10 +213,12 @@ function renderRows() {
 }
 
 function markSelected() {
-  document.querySelectorAll('#rows tr[data-id]').forEach((row) => {
-    const selected = row.dataset.id === view.selected;
-    row.setAttribute('aria-selected', selected);
-    row.tabIndex = selected ? 0 : -1;
+  const rows = [...document.querySelectorAll('#rows tr[data-id]')];
+  // a neighbour link can select a filtered-out archetype: the list still has to be reachable with Tab
+  const tabbable = rows.find((row) => row.dataset.id === view.selected) || rows[0];
+  rows.forEach((row) => {
+    row.setAttribute('aria-selected', row.dataset.id === view.selected);
+    row.tabIndex = row === tabbable ? 0 : -1;
   });
 }
 
@@ -303,6 +306,8 @@ function renderDetail() {
     Object.assign(element('span', '', 'tag'), { id: 'detail-shape' }),
   );
   $('detail-pattern').textContent = archetype.play_pattern || `Not usable: ${archetype.unusable_reason}`;
+  $('detail-details').textContent = archetype.details;
+  $('detail-mechanics').textContent = archetype.mechanics;
   $('detail-combination').replaceChildren(...Object.entries(DIMENSIONS).flatMap(([dimension, { name, values }]) => {
     const value = archetype.combination[dimension];
     return [element('dt', dimension === 'gate' ? value : name), element('dd', values[value])];
@@ -313,6 +318,17 @@ function renderDetail() {
     box.append(element('strong', holds ? '✓' : '✗'), element('span', name));
     return box;
   }));
+  $('detail-cases').replaceChildren(...archetype.gate_cases.map((text, index) => element('li', `${GATE_CASES[index][0]}: ${text}`)));
+  $('detail-differs').hidden = !archetype.differs_from.length;
+  $('detail-differs').querySelector('ul').replaceChildren(...archetype.differs_from.map(({ id, name, text }) => {
+    const link = Object.assign(element('button', name), { type: 'button' });
+    link.addEventListener('click', () => select(id));
+    const item = element('li');
+    item.append(link, `: ${text}`);
+    return item;
+  }));
+  $('detail-notes').hidden = !archetype.notes.length;
+  $('detail-notes').querySelector('ul').replaceChildren(...archetype.notes.map((note) => element('li', note)));
   $('detail-examples').replaceChildren(...(archetype.examples.length ? archetype.examples : ['No examples yet.'])
     .map((example) => element('li', example)));
   renderPlan(archetype);

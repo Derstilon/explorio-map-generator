@@ -41,6 +41,13 @@ def test_real_file_keeps_the_sheet_rows(catalogue):
     assert all(archetype.examples or archetype.sheet_lp not in (33, 48, 54, 60) for archetype in catalogue)
 
 
+def test_every_archetype_a_production_creates_is_described(catalogue):
+    for archetype in catalogue:
+        if archetype.productions:
+            assert all((archetype.details, archetype.mechanics, archetype.gate_cases, archetype.differs_from,
+                        archetype.notes)), archetype.id
+
+
 def test_value_names_match_the_code_enums():
     assert set(archetypes.KEY_USAGES) == {Reusability.REUSABLE.name, Reusability.CONSUMABLE.name}
     assert set(archetypes.GATES) == {gate.name for gate in LogicGate}
@@ -66,10 +73,22 @@ def broken(entries, change):
     (lambda entries: entries[1].update(name=entries[0]['name']), 'share the name'),
     (lambda entries: entries[0].update(productions=['8']), "unknown productions ['8']"),
     (lambda entries: entries[0].update(theme='fire'), "unknown fields ['theme']"),
+    (lambda entries: entries[0].update(gate_cases={'none_active': 'Shut.'}), 'gate_cases needs exactly the keys'),
+    (lambda entries: entries[0].update(differs_from={'nothing': 'x'}), "differs_from 'nothing'"),
+    (lambda entries: entries[0].update(differs_from={entries[0]['id']: 'x'}), 'which is not another'),
+    (lambda entries: entries[0].update(differs_from=[entries[1]['id']]), 'differs_from needs archetype ids'),
+    (lambda entries: entries[0].update(gate_cases=['none_active', 'one_active', 'some_active', 'all_active']),
+     'gate_cases needs exactly the keys'),
 ])
 def test_validation_rejects_broken_files_and_names_the_entry(entries, change, message):
     with pytest.raises(ArchetypeError, match=message.replace('[', r'\[').replace(']', r'\]')):
         Catalogue(broken(entries, change))
+
+
+def test_gate_cases_are_read_in_the_gate_order_however_the_file_lists_them(entries):
+    cases = {'all_active': 'd', 'some_active': 'c', 'one_active': 'b', 'none_active': 'a'}
+    changed = Catalogue(broken(entries, lambda copied: copied[0].update(gate_cases=cases)))
+    assert changed.by_id[entries[0]['id']].gate_cases == ('a', 'b', 'c', 'd')
 
 
 def test_validation_message_names_the_entry(entries):

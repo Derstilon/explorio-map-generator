@@ -34,6 +34,15 @@ def test_every_archetype_is_listed_in_matrix_order_and_serialises(listed):
         entry = listed[archetype.id]
         assert (entry['name'], entry['status'], entry['play_pattern'], entry['unusable_reason'], entry['examples']) == (
             archetype.label, archetype.status, archetype.play_pattern, archetype.unusable_reason, list(archetype.examples))
+        assert [other['id'] for other in entry['differs_from']] == [other for other, _ in archetype.differs_from]
+
+
+def test_the_longer_descriptions_reach_the_view(listed):
+    for archetype in ARCHETYPES:
+        entry = listed[archetype.id]
+        assert (entry['details'], entry['mechanics'], entry['gate_cases'], entry['notes']) == (
+            archetype.details, archetype.mechanics, list(archetype.gate_cases), list(archetype.notes))
+        assert [(other['id'], other['text']) for other in entry['differs_from']] == list(archetype.differs_from)
 
 
 def test_each_graph_shows_a_lock_with_the_archetypes_combination(drawn):

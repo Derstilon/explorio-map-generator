@@ -30,7 +30,8 @@ STATUSES = ('named', 'proposed', 'unusable')
 # Productions that create an archetype; meta productions 8 and 9 only change existing locks.
 KNOWN_PRODUCTIONS = ('1', '2', '3', '4', '5', '6', '7a', '7b', '7c')
 FIELDS = ('id', 'combination', 'name', 'status', 'play_pattern', 'unusable_reason', 'productions', 'sheet_lp',
-          'examples')
+          'examples', 'details', 'mechanics', 'gate_cases', 'differs_from', 'notes')
+GATE_CASES = ('none_active', 'one_active', 'some_active', 'all_active')
 
 FILE_HEADER = """\
 # Abstract puzzle archetypes: one entry per cell of the 96-cell lock/key matrix.
@@ -49,6 +50,14 @@ FILE_HEADER = """\
 # examples         the sheet's examples, translated and shortened; for cells the sheet left empty,
 #                  or where its text fits another cell better, proposed ones; reference for flavours,
 #                  not read by the generator
+#
+# Optional, for the archetype view; so far on the archetypes a production creates:
+# details          what the archetype is about, beyond the play pattern
+# mechanics        how its lock and inputs behave
+# gate_cases       what happens with none_active, one_active, some_active (not all) and all_active inputs;
+#                  clues are not counted, and trap keys only on a NOR lock, whose inputs are all traps
+# differs_from     {id of a similar archetype: what sets the two apart}
+# notes            what the lock and its keys can be, and what content has to keep true
 #
 # Gates count the active inputs: AND all, OR at least one, NAND not all, NOR none, XOR exactly one,
 # XNOR none or all. Order and timing between inputs are left to the room-map and content steps.
@@ -80,6 +89,11 @@ class Archetype:
     productions: tuple
     sheet_lp: int | None
     examples: tuple
+    details: str
+    mechanics: str
+    gate_cases: tuple  # one text per GATE_CASES, or empty
+    differs_from: tuple  # (archetype id, text) pairs
+    notes: tuple
 
     @property
     def label(self) -> str:
@@ -121,6 +135,12 @@ def _parse_entry(index: int, entry) -> Archetype:
             raise _entry_error(index, entry, f'{dimension} {combination[dimension]!r} is not one of {list(values)}')
     if entry['status'] not in STATUSES:
         raise _entry_error(index, entry, f'status {entry["status"]!r} is not one of {list(STATUSES)}')
+    gate_cases = entry.get('gate_cases') or {}
+    if gate_cases and (not isinstance(gate_cases, dict) or set(gate_cases) != set(GATE_CASES)):
+        raise _entry_error(index, entry, f'gate_cases needs exactly the keys {list(GATE_CASES)}')
+    differs_from = entry.get('differs_from') or {}
+    if not isinstance(differs_from, dict):
+        raise _entry_error(index, entry, 'differs_from needs archetype ids mapped to texts')
     archetype = Archetype(
         id=str(entry['id'] or ''),
         combination=tuple(combination[dimension] for dimension in DIMENSIONS),
@@ -131,6 +151,11 @@ def _parse_entry(index: int, entry) -> Archetype:
         productions=tuple(str(production) for production in entry.get('productions') or ()),
         sheet_lp=entry.get('sheet_lp'),
         examples=tuple(entry.get('examples') or ()),
+        details=str(entry.get('details') or '').strip(),
+        mechanics=str(entry.get('mechanics') or '').strip(),
+        gate_cases=tuple(gate_cases[case] for case in GATE_CASES) if gate_cases else (),
+        differs_from=tuple(differs_from.items()),
+        notes=tuple(entry.get('notes') or ()),
     )
     if not archetype.id:
         raise _entry_error(index, entry, 'id is empty')
@@ -168,6 +193,11 @@ class Catalogue:
                     raise ArchetypeError(f'archetypes {names[archetype.name]} and {archetype.id} share the name '
                                          f'{archetype.name!r}')
                 names[archetype.name] = archetype.id
+        for archetype in archetypes:
+            for other, _ in archetype.differs_from:
+                if other not in self.by_id or other == archetype.id:
+                    raise ArchetypeError(f'archetype {archetype.id} differs_from {other!r}, which is not another '
+                                         'archetype')
         missing = [combination for combination in all_combinations() if combination not in self.by_combination]
         if missing:
             raise ArchetypeError(f'{len(missing)} combinations have no entry, e.g. {describe(missing[0])}')

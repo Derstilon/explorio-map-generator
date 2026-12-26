@@ -15,6 +15,14 @@
 #                  or where its text fits another cell better, proposed ones; reference for flavours,
 #                  not read by the generator
 #
+# Optional, for the archetype view; so far on the archetypes a production creates:
+# details          what the archetype is about, beyond the play pattern
+# mechanics        how its lock and inputs behave
+# gate_cases       what happens with none_active, one_active, some_active (not all) and all_active inputs;
+#                  clues are not counted, and trap keys only on a NOR lock, whose inputs are all traps
+# differs_from     {id of a similar archetype: what sets the two apart}
+# notes            what the lock and its keys can be, and what content has to keep true
+#
 # Gates count the active inputs: AND all, OR at least one, NAND not all, NOR none, XOR exactly one,
 # XNOR none or all. Order and timing between inputs are left to the room-map and content steps.
 #
@@ -178,6 +186,24 @@
   - key or shaped item in a socket
   - door needs 2 gems / 3 obelisks
   - multi-stage drawbridge
+  - 'a stone face with two empty eye sockets: set both gems and its jaw drops open'
+  details: 'The plain payment lock. The player collects every key it asks for and leaves them in it. No key is wrong and
+    no choice is made: the only question is whether all of them have been found.'
+  mechanics: Each key stays in the lock once placed, so a partial set is kept and can be completed later. The last key opens
+    the lock, which never closes again.
+  gate_cases:
+    none_active: Shut.
+    one_active: With a single key the lock opens. With more, the key stays in place and the lock waits.
+    some_active: The placed keys stay in place and the lock waits for the rest.
+    all_active: Opens for good.
+  differs_from:
+    advanced-puzzle: There the inputs are set, stay usable and can be changed; here they are spent.
+    break-a-seal: There any one input is enough; here every one is needed.
+    one-offering: There the player picks one of several items; here there is nothing to pick.
+  notes:
+  - 'Lock: a chest, a door with sockets, an unfinished mechanism such as a drawbridge or a millstone.'
+  - 'Keys: items are safe, because they are used up only where they belong. They need to have no other use, or to come from
+    a supply that refills.'
 - id: toll-path
   combination:
     key_usage: CONSUMABLE
@@ -212,6 +238,23 @@
   examples:
   - offering of loot from enemies who desecrated a temple
   - item to destroy in a gas room; gas potions as a spare key
+  - 'feed a smelter the named ingots: a gilded lead one cracks the crucible and opens the slag chute instead of the vault'
+  details: 'A lock that judges what it is given. Every real key opens the way to the reward; a false one opens another way
+    instead. The name refers to the steps of the ritual: the story graph models no order between the keys.'
+  mechanics: Real keys are spent into the lock. A false key (the trap) is spent too and opens the fail side, after which
+    the success side stays shut.
+  gate_cases:
+    none_active: Shut. False keys are not counted by the gate.
+    one_active: With a single real key the success side opens. With more, the lock waits for the rest.
+    some_active: The lock waits for the remaining real keys.
+    all_active: The success side opens for good.
+  differs_from:
+    locked-chest: There no key can be wrong.
+    defuse: There a mistake locks the lock for good; here it opens a different area.
+    cipher: There the player picks one solution out of several; here every real key is needed.
+  notes:
+  - 'Lock: an altar, a furnace, an offering bowl, anything that accepts an item and cannot give it back.'
+  - 'Keys: dedicated items, and a look-alike as the trap. The player needs a way to tell them apart before spending one.'
 - id: burning-bridges
   combination:
     key_usage: CONSUMABLE
@@ -375,6 +418,25 @@
   examples:
   - pressure plates on both sides of a door
   - two teleport pairs
+  - a drawbridge with a crank at each end stays down only while one of them is turned
+  details: A door worked from both sides. Whichever side the player is on, one input there opens it for a while, so it never
+    traps anyone and never stays open by itself.
+  mechanics: 'One input on each side, neither used up. Opening is temporary (held, or for a short time: the content step
+    decides), and the same input works again.'
+  gate_cases:
+    none_active: Shut.
+    one_active: Open for a while.
+    some_active: Open for a while; a second input adds nothing.
+    all_active: Open for a while; a second input adds nothing.
+  differs_from:
+    kept-open-gate: That path starts open and shuts when every input goes off; this one starts shut.
+    any-means: There the lock stays open once opened; here it shuts again.
+    coin-door: There opening costs a consumable; here the input is never used up.
+  notes:
+  - 'Lock: a portcullis, a drawbridge, a pair of teleports.'
+  - 'Keys: fixed interactables (plates, levers, cranks) by default, so nothing can be left behind.'
+  - An item as a key (a weight on a plate, a power cell) is safe only where the lock is off the way to the goal and there
+    is another way back to the item.
 - id: kept-open-gate
   combination:
     key_usage: REUSABLE
@@ -441,6 +503,24 @@
   sheet_lp: 49
   examples:
   - a sealed door gives way to a bomb, an acid flask or a rare key; each is worth keeping for something else
+  - a wall of web gives way to a fire flask, a phial of blade oil or the silk shears from a brood nest
+  details: One obstacle, several answers, each with a price. The player decides which price to pay; every answer works and
+    none can fail. Where the player doesn't have to pass,
+    one answer is enough.
+  mechanics: Any one key is spent and the lock opens for good. The other keys are never needed and stay with the player.
+  gate_cases:
+    none_active: Shut.
+    one_active: Opens for good.
+    some_active: 'Cannot happen: the first key spent already opened it.'
+    all_active: 'Cannot happen: the first key spent already opened it.'
+  differs_from:
+    any-means: Its sources are reusable and cost nothing to use.
+    one-offering: There laying two at once gives both back and exactly one is kept.
+    gambit-puzzle: There the choice locks out a side for good; here there is one side and nothing is lost.
+  notes:
+  - 'Lock: a barrier that can be broken in several ways.'
+  - 'Keys: consumables that are hard to get, for example guarded ones, each in its own way.'
+  - Where the player has to pass, at least two keys, so that there is a choice.
 - id: point-of-no-return
   combination:
     key_usage: CONSUMABLE
@@ -473,6 +553,24 @@
   sheet_lp: 53
   examples:
   - 'failed ritual: finish the blood circle to summon an enemy, or use holy water to summon a chest'
+  - 'two cages hang from one counterweight: the token that raises one drops the other down the shaft'
+  details: 'A bet between two sides of equal worth. There is no right answer and no puzzle to solve: taking one side gives
+    up the other, and the player knows that before choosing.'
+  mechanics: The first key spent opens one side for good and locks the other out. Both sides have to be visibly tied to
+    the one mechanism that does this.
+  gate_cases:
+    none_active: Both sides are shut.
+    one_active: The chosen side opens for good; the other stays shut for good.
+    some_active: 'Cannot happen: the first use decides.'
+    all_active: 'Cannot happen: the first use decides.'
+  differs_from:
+    cipher: There one solution is correct; here both sides are worth taking.
+    fork-in-the-road: Those routes are open already and lead on; this lock is shut and each side ends in its own reward.
+    pick-your-poison: There the choice is what to pay; here it is what to get.
+  notes:
+  - 'Lock: two devices joined by one mechanism: linked cages, a split seal, a two-faced altar.'
+  - 'Keys: a spent item or charge. The sides may differ in kind of reward, not in worth.'
+  - Never holds anything the player needs, as one side is always lost.
 - id: quick-patch
   combination:
     key_usage: CONSUMABLE
@@ -541,6 +639,23 @@
   - levitation over a chasm
   - holy-light scroll through cursed shadows
   - speed potion or teleport wand for a timed puzzle
+  - a water-breathing draught through a flooded gallery
+  details: A hazard that stays where it is. A tool lets the player get past it for a while, without disarming or changing
+    anything, and the tool is gone afterwards.
+  mechanics: Using a tool opens the way for a limited time. The hazard returns when it runs out; a failed attempt sends
+    the player back without the tool.
+  gate_cases:
+    none_active: The hazard cannot be passed.
+    one_active: Passable for a while.
+    some_active: A second tool is another attempt, or the way back.
+    all_active: Nothing is left in reserve.
+  differs_from:
+    endless-tool: Its tool is reusable, so failing only costs a detour.
+    coin-door: That door cannot be failed; here running out midway loses the tool for nothing.
+    weather-the-hazard: That path starts safe and turns hazardous; this hazard is there from the start.
+  notes:
+  - 'Lock: a hazard that cannot be switched off: a chasm, a gas, a watched field.'
+  - 'Keys: a potion, a scroll, a wand charge. Getting back through needs one too.'
 - id: weather-the-hazard
   combination:
     key_usage: CONSUMABLE
@@ -935,6 +1050,23 @@
   examples:
   - spikes under a wrong panel
   - floor collapses on a wrong panel or a reversed combination
+  - 'a tiled hall: stepping on a cracked tile drops the player into the cellar, whose stair comes up at the door'
+  details: A crossing where the floor itself is the enemy. The player wins by leaving the wrong input alone; touching it
+    drops them somewhere they have to get out of, and the trap is still armed when they return.
+  mechanics: The wrong input is never used up and the drop resets, so the trap can be sprung any number of times. A clue
+    tells the wrong input apart.
+  gate_cases:
+    none_active: The way across is safe.
+    one_active: The floor gives way into the fail area; the player climbs back and tries again.
+    some_active: The same fall; one wrong input is enough.
+    all_active: The same fall.
+  differs_from:
+    rotating-passage: There a set input only moves the passage away; nobody falls.
+    guarded-crossing: That crossing starts open and is closed by a trigger; here the way has to be won.
+    timed-defuse: There the player spends consumables to stop the traps; here they only avoid one.
+  notes:
+  - 'Lock: a floor, a bridge or a hall of panels above an area with a way out.'
+  - 'Keys: fixed traps (panels, plates, ropes), never items the player carries. The clue is not an input of the gate.'
 - id: guarded-crossing
   combination:
     key_usage: REUSABLE
@@ -1014,6 +1146,23 @@
   examples:
   - simple room guard with no second chance
   - tripwire closes the door
+  - 'a rune painted across a threshold: one step on it drops a stone slab that never lifts again'
+  details: An open way that the player can shut on themselves. Nothing has to be done to pass, only something not done,
+    and there is no second chance.
+  mechanics: The trigger fires once and closes the way for good. Until it does, it stays armed, so every later crossing has to
+    avoid it again. A player who sets it off and rushes in before the way shuts gets a one-way way back.
+  gate_cases:
+    none_active: The way stays open.
+    one_active: The way closes for good.
+    some_active: 'Already closed: the first trigger did it.'
+    all_active: 'Already closed: the first trigger did it.'
+  differs_from:
+    tripwire-shortcut: That trigger can only cost a shortcut; this one cuts off what lies beyond.
+    minefield: There the path closes for a while; here for good.
+    sentry-watch: Its sensors are reusable and also send a threat after a reward.
+  notes:
+  - 'Lock: a portcullis, a falling slab, a collapse.'
+  - 'Keys: a one-time trigger: a wire, a rune, a brittle vial.'
 - id: suppress-all
   combination:
     key_usage: CONSUMABLE
@@ -1313,6 +1462,24 @@
   examples:
   - ambush beyond a portal
   - a burning candle keeps a portal open; the ambushers snuff it out once you are through, and carry a fresh one
+  - raiders kick over the anchor stone of a portal as soon as the player steps out of it
+  details: A staged surprise. The way in looks like any open passage; once the player is through, it shuts behind them and
+    the fight starts.
+  mechanics: The input holding the way open is active from the start. The enemies waiting behind take it away, and the way
+    back stays shut until the fight is won.
+  gate_cases:
+    none_active: 'Shut: the ambushers have put the input out.'
+    one_active: Open. This is how the lock starts.
+    some_active: Two inputs at once would close it too.
+    all_active: Two inputs at once would close it too.
+  differs_from:
+    single-anchor: There the player decides what holds the shortcut; here enemies do.
+    two-state-obstacle: There the player toggles between the states at will.
+    shifting-fork: There the player chooses a route; here there is only the way in.
+  notes:
+  - 'Lock: a portal, a held door, a lowered bridge.'
+  - 'Keys: something that is used up and that the player did not bring: a candle, an anchor crystal. The ambushers carry
+    the fresh one that reopens the way.'
 - id: wager
   combination:
     key_usage: CONSUMABLE

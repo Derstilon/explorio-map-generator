@@ -752,3 +752,32 @@ def test_a_death_trap_is_disarmed_from_its_fail_area_once():
     assert PRODUCTIONS['P11'].apply(G, Random(0)) is False
     archetypes.tag_locks(CATALOGUE, G)
     assert G.nodes['L1']['archetype'] == 'death-trap'
+
+
+@pytest.mark.parametrize('name', ['P6', 'P7c'])
+def test_a_passage_is_secret_from_outside_and_by_chance_from_both_sides(name):
+    G = base_graph()
+    assert PRODUCTIONS[name].apply(G, Random(0))
+    seen = []
+    for seed in range(200):
+        H = G.copy()
+        assert PRODUCTIONS['P9'].apply(H, Random(seed), allow_rare=True)
+        [side] = {H.edges[edge]['secret_from'] for edge in secret_edges(H)}
+        seen.append(side)
+    assert set(seen) == {'outside', 'both'}
+    assert seen.count('outside') > 2 * seen.count('both')
+
+
+def test_the_only_way_out_of_a_fail_area_is_never_secret_from_inside(monkeypatch):
+    monkeypatch.setattr('lock_and_key_productions.rules.BOTH_SIDES_CHANCE', 1)
+    G = base_graph()
+    assert PRODUCTIONS['P7a'].apply(G, Random(0))
+    [fail] = [node for node, data in G.nodes(data=True) if data.get('outcome') == 'fail']
+    into_fail = 0
+    for seed in range(40):
+        H = G.copy()
+        assert PRODUCTIONS['P9'].apply(H, Random(seed), allow_rare=True)
+        for edge in secret_edges(H):
+            assert H.edges[edge]['secret_from'] == ('outside' if fail in edge else 'both')
+            into_fail += fail in edge
+    assert into_fail

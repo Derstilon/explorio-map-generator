@@ -33,7 +33,8 @@ def graph(chain: list, keys=(), passages=(), side_lock=None) -> dict:
         edges.append({'source': node.pop('inside'), 'target': node['id'], 'mode': 'access'})
         nodes.append(node)
     for mode, source, target, added in passages:
-        edges.append({'source': source, 'target': target, 'mode': mode, **({'added': True} if added else {})})
+        edges.append({'source': source, 'target': target, 'mode': mode, **({'added': True} if added else {}),
+                      **({'secret_from': 'outside'} if mode == 'secret' else {})})
         if mode == 'secret':
             edges.append({**edges[-1], 'source': target, 'target': source})
     if side_lock:

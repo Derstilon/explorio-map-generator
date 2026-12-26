@@ -390,6 +390,11 @@ function showTooltip(event) {
     }
   } else {
     heading.textContent = EDGE_HEADINGS[data.mode](data.source, data.target);
+    if (data.secret_from) {
+      // the outside of a passage is its end away from the area it is found from
+      const outside = data.found_from === data.source ? data.target : data.source;
+      addRow('Secret from', data.secret_from === 'both' ? 'both sides' : outside);
+    }
     if (data.removed) addRow('Change', 'removed in this step');
   }
   tooltip.replaceChildren(heading, table);

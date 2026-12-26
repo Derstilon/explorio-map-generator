@@ -15,7 +15,7 @@ CATALOGUE = archetypes.load()
 COMPLEXITIES = complexities.load(CATALOGUE, PRODUCTIONS)
 IMPLEMENTED = {id: entry for id, entry in COMPLEXITIES.items() if entry.status == 'implemented'}
 # enough for every production to meet everything it can be done to
-SEEDS, STEPS = range(300), 25
+SEEDS, STEPS = range(800), 25
 
 
 def areas_of(G, node):
@@ -210,3 +210,8 @@ def test_the_side_lock_instead_of_a_passage_has_its_key_behind_it():
     graph = GRAPHS['side-lock-instead-of-passage']
     [key] = [node for node in graph['nodes'] if node['type'] == 'key']
     assert {'source': 'A1', 'target': key['id'], 'mode': 'access'} in graph['edges']
+
+
+def test_every_drawn_passage_says_which_side_it_is_secret_from():
+    sides = [edge.get('secret_from') for drawn in GRAPHS.values() for edge in drawn['edges'] if edge['mode'] == 'secret']
+    assert sides and set(sides) == {'outside'}

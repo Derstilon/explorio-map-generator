@@ -84,8 +84,9 @@ Details the diagrams leave open, as implemented:
   lock and key on the long way from a fail area are `guarded`; no production locks a guarded key away.
 - Tool assist's spare lies behind the lock.
 - P7ao is the Sequence lock of optional content, with one-way ways back instead of a way to the success area.
-- Passages are found from inside (`found_from`); passages and one-way ways back behind a temporary lock are
-  `permanent`. They may look alike in the game, but the one-way one is used once.
+- Passages are found from inside (`found_from`) and are secret from outside, or by chance from both sides
+  (`secret_from`, `BOTH_SIDES_CHANCE`), but never from inside a fail area that has no one-way way back. Passages and
+  one-way ways back behind a temporary lock are `permanent`. They may look alike in the game, but the one-way one is used once.
 - P9 adds the secret passage in both directions and only once per lock. Into a fail
   area it does so rarely (`RARE_CHANCE`). Where a one-way way back leads out of the
   fail area, that stays as the visible way out and P9 adds only the secret way in;

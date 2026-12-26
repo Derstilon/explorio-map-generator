@@ -45,8 +45,8 @@ Keys: `trap` marks an input that triggers the lock's fail state when used. On a 
 locks have an ordinary key too. A trap key never lies in an area without an ordinary key: its area has to hold one for
 another lock when it is added (beside_a_key), and whatever moves a key away leaves a new one there.
 
-`guarded` marks a danger around getting a key; a key locked away later hands the mark to its new lock. Pick your
-poison's consumable keys are guarded, which is their price.
+`guarded` marks a danger around getting a key. Pick your poison's consumable keys and Ambush's key are guarded, which is
+their price. A guarded key is never locked behind another lock.
 
 P1m puts a chest around a Tripwire's trigger: the chest is `trapped`, so opening it (with a key of its own, needed for
 nothing else) sets the trigger off. It always comes with a clue. The area inside the chest is `bait`: no production
@@ -97,8 +97,9 @@ SAFE_AREA = area_pattern(access_mode=not_failable)
 MOVABLE_LOCK = area_with('lock', lock_state=LockState.CLOSED, logic_gate=lambda gate: gate != LogicGate.NOR,
                          anchored=lambda anchored: not anchored)
 # a trap key is not hidden behind a lock of its own: it has to be one of the choices. An anchored key stays where it
-# is: a trapped chest's clue has to be found before the chest is opened
-AREA_KEY = area_with('key', trap=lambda trap: not trap, anchored=lambda anchored: not anchored)
+# is: a trapped chest's clue has to be found before the chest is opened. A guarded key has its price already
+AREA_KEY = area_with('key', trap=lambda trap: not trap, anchored=lambda anchored: not anchored,
+                     guarded=lambda guarded: not guarded)
 
 
 # a trigger that is set off once: the only trap that still makes sense as the content of a chest
@@ -159,8 +160,6 @@ def lock_in_front(G, match, gate, state, mode):
     behind = Access.add_new_access(G, lock, access)
     if moved:
         move(G, moved, area, behind)
-        if 'key' in match and G.nodes[moved].pop('guarded', False):
-            G.nodes[lock]['guarded'] = True
     move_passage_entrance(G, match, behind)
     return area, lock, behind, access
 
@@ -199,7 +198,7 @@ def ambush(G, rng, match):
     lock = add_lock(G, area, LogicGate.XOR, LockState.OPEN, OpenMode.TEMPORARY, OPTIONAL)
     behind = Access.add_new_access(G, lock, OPTIONAL)
     # this key reopens the way after the fight; what holds it open on entry and shuts it is not part of the graph
-    Key.add_new_key(G, C, PRIMARY, lock, behind, OPTIONAL)
+    G.nodes[Key.add_new_key(G, C, PRIMARY, lock, behind, OPTIONAL)]['guarded'] = True
     move_passage_entrance(G, match, behind)
 
 

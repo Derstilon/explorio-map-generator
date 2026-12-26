@@ -51,7 +51,9 @@ def test_each_graph_shows_a_lock_with_the_archetypes_combination(drawn):
         locks = [node for node in entry['graph']['nodes'] if node['type'] == 'lock' and not node.get('bypass')]
         assert len(locks) == 1, id
         access = 'FAILABLE' if locks[0]['access_mode'] == 'FAILABLE' else 'REQUIRED_OR_OPTIONAL'
-        assert (locks[0]['logic_gate'], locks[0]['open_mode'], access, locks[0]['lock_state']) == tuple(
+        # a lock with a spent key stands open under the archetype it started with
+        state = 'CLOSED' if entry['then'] == 'P13' else locks[0]['lock_state']
+        assert (locks[0]['logic_gate'], locks[0]['open_mode'], access, state) == tuple(
             combination[dimension] for dimension in DIMENSIONS if dimension != 'key_usage'), id
 
 
@@ -84,7 +86,8 @@ def test_an_archetype_lists_every_different_graph_core_first(drawn):
     described = {id: [(entry['productions'], entry['then'], entry['left_out'], entry['shape']) for entry in archetype['graphs']]
                  for id, archetype in drawn.items()}
     assert described == {
-        'locked-chest': [(['P1a', 'P1c'], None, [], 'one-area'), (['P1a', 'P1c'], 'P8', [], 'one-area')],
+        'locked-chest': [(['P1a', 'P1c'], None, [], 'one-area'), (['P1a', 'P1c'], 'P8', [], 'one-area'),
+                         (['P1a', 'P1c'], 'P13', [], 'one-area')],
         'gate-lock': [(['P2a', 'P2c'], None, [], 'one-area')],
         'pick-your-poison': [(['P3a', 'P3c'], None, ['clue'], 'one-area'), (['P3a', 'P3c'], None, [], 'one-area')],
         'ambush-at-the-gate': [(['P4'], None, [], 'one-area'), (['P4'], 'P8', [], 'one-area')],
@@ -122,5 +125,5 @@ def test_created_by_names_the_productions_that_add_the_lock(listed):
 
 def test_a_locked_chest_needs_the_key_complexity_increase_adds(listed):
     one, more = ([node['key_type'] for node in entry['graph']['nodes'] if node['type'] == 'key']
-                 for entry in listed['locked-chest']['graphs'])
+                 for entry in listed['locked-chest']['graphs'] if entry['then'] != 'P13')
     assert (one, more) == (['PRIMARY'], ['PRIMARY', 'PRIMARY'])

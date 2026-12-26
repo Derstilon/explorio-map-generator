@@ -56,7 +56,7 @@ instead of adding a new archetype.
 ## Implementation status
 
 All productions are in code as `lock_and_key_productions/rules.py`: `P1a`–`P1c`,
-`P2a`–`P2c`, `P3a`–`P3c`, `P4`, `P5`, `P6`, `P7a`–`P7c`, `P8`–`P11` and `P12a`–`P12b`, each with a
+`P2a`–`P2c`, `P3a`–`P3c`, `P4`, `P5`, `P6`, `P7a`–`P7c`, `P8`–`P11`, `P12a`–`P12b` and `P13`, each with a
 role (proposal for part 4: `spread`, `filler`, `objective`, `meta`).
 
 They follow the diagrams, with the [[wiki/questions/owner-decisions|owner decisions of 2026-11-26]]
@@ -79,6 +79,8 @@ Details the diagrams leave open, as implemented:
 - P8 skips the entrance lock and needs a primary key to copy its usage from.
 - P10 replaces a secret passage with a lock whose only key lies behind it (`bypass`); P11 adds a disarm key to a Death trap's fail area;
   P12a (Quick Choice) and P12b (Cipher, with a clue) put the goal behind a choice of two. P12a, P12b and P7a are `objective`.
+- P13 (Spent key) turns a key of a permanent AND or OR lock into a note telling that it was used (`intent: spent`); see
+  [[wiki/concepts/lock-complexities|Lock complexities]].
 - P1m is the chest around a Tripwire trigger (`trapped`, with a clue; its inside is `bait`; never moved). P3's consumable keys
   Ambush's key, and the
   lock and key on the long way from a fail area are `guarded`; no production locks a guarded key away.

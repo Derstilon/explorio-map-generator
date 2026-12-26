@@ -52,6 +52,11 @@ class Lock(Node):
         return new_node
 
     @staticmethod
+    def is_spent(G: nx.DiGraph, lock_node: str) -> bool:
+        """Whether one of the lock's keys is a clue showing it was already used."""
+        return any(G.nodes[key].get('intent') == 'spent' for key in G.nodes[lock_node]['keys'])
+
+    @staticmethod
     def add_unlocks_edge(G: nx.DiGraph, key_node: str, lock_node: str):
         G.add_edges_from([(key_node,lock_node)], mode='unlocks', weight=.85)
         G.nodes[lock_node]['keys'].add(key_node)

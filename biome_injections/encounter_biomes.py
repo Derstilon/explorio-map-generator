@@ -3,6 +3,8 @@ from typing import Dict, List
 import networkx as nx
 from networkx.algorithms.approximation import randomized_partitioning
 
+from nodes import FLAVOUR_POOL_SIZE
+
 biome_data = {
     'orcs': {
         'label': 'Orcs',
@@ -111,7 +113,10 @@ class EncounterBiomes():
             neighbors = rng.sample(neighbors, min(len(neighbors), 3))
             #add sample enc_biome to the neighbors and node
             for n in neighbors + [node]:
-                G.nodes[n]['enc_biome'] = [sample[i]] if 'enc_biome' not in G.nodes[n] else G.nodes[n]['enc_biome'] + [sample[i]]
+                themes = G.nodes[n].get('enc_biome', [])
+                # an intent is already there and takes its place in the pool first
+                if len(themes) + ('intent' in G.nodes[n]) < FLAVOUR_POOL_SIZE:
+                    G.nodes[n]['enc_biome'] = themes + [sample[i]]
                 
         
         

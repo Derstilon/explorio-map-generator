@@ -64,6 +64,18 @@ Behind a failable lock that shuts again and has reusable keys (P7c Death trap, P
 success area each have a one-way way back. The seed picks between two shapes: both lead straight to the area before the
 lock, or the success area leads to the fail area and on from there.
 
+### No spent key where another key would be left without a use
+
+An OR lock with another working key has none of its keys spent.
+
+### A spent key can lie anywhere
+
+A note takes the key's place and tells that it was already used.
+
+### Spent keys are as frequent as other complexities
+
+P13 has the same weight as other productions and is not a rare match.
+
 ### Complexities are their own category
 
 What a production does with a lock relative to the graph is a

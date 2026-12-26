@@ -66,6 +66,7 @@ const VALUE_LABELS = {
 const META_EFFECTS = {
   P8: 'adds a key', P9: 'adds a secret passage',
   P11: 'adds a key that disarms the trap to the fail area',
+  P13: 'shows its key as already used, so the lock stands open',
 };
 const GROUPS = {
   enclose: 'Enclosing: a new lock goes in front of something',
@@ -380,8 +381,9 @@ function moveSelection(event) {
 
 // ---------- detail ----------
 
-function lockLabels(archetype) {
-  const { gate, base_state: state, open_mode: mode, access } = archetype.combination;
+// the state is the graph's own: a lock with a spent key stands open under an archetype that starts closed
+function lockLabels(archetype, { lock_state: state }) {
+  const { gate, open_mode: mode, access } = archetype.combination;
   return [`LOCK ${gate}`, `starts ${valueLabel(state).toLowerCase()}`, valueLabel(mode).toLowerCase(), valueLabel(access).toLowerCase()];
 }
 
@@ -389,7 +391,7 @@ function keyLabels(node) {
   // a key that disarms the trap is not one of the lock's inputs, so its usage means nothing
   if (node.disarms) return [node.id, 'disarms'];
   // a clue doesn't act on the lock, so its usage means nothing
-  if (node.key_type === 'CLUE') return [node.id, 'clue'];
+  if (node.key_type === 'CLUE') return [node.id, node.intent ? `${node.intent} clue` : 'clue'];
   const kind = [valueLabel(node.reusability), ...(node.key_type === 'PRIMARY' ? [] : [node.key_type]), ...(node.trap ? ['trap'] : [])];
   // a guarded key is told by its dashed ring: the word would not fit beside a key on the fail circle
   return [node.id, kind.join(', ').toLowerCase()];
@@ -406,7 +408,7 @@ function renderPlan(archetype) {
     return;
   }
   const { productions, then, left_out: leftOut, graph } = graphs[view.graph];
-  drawCirclePlan($('plan'), graph, { lockLabels: () => lockLabels(archetype), keyLabels });
+  drawCirclePlan($('plan'), graph, { lockLabels: (node) => lockLabels(archetype, node), keyLabels });
   $('plan').setAttribute('aria-label', `Circle plan of ${archetype.name}`);
   $('graph-position').textContent = `Graph ${view.graph + 1} of ${graphs.length}`;
   const failArea = graph.nodes.find((node) => node.outcome === 'fail');

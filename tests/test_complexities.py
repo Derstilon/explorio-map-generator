@@ -85,6 +85,10 @@ def effects(before, G):
         elif lock not in new_locks:
             found.append(('one-more-key', target(G, lock)))
 
+    for node, data in before.nodes(data=True):
+        if node in G and data['type'] == 'key' and G.nodes[node].get('intent') != data.get('intent'):
+            found.append(('spent-key', target(G, data['lock'])))
+
     if added_passages and not removed_passages:
         [(_, behind)] = [(u, v) for u, v in added_passages if G.edges[u, v]['entrance']]
         [lock] = [p for p in G.predecessors(behind) if G.nodes[p]['type'] == 'lock' and not G.nodes[p].get('bypass')]

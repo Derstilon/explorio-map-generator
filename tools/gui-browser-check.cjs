@@ -167,7 +167,7 @@ async function download(page, buttonId) {
 
   // 6b. All productions: varied archetypes and the returns and secret edges, on the canvas and in the SVG.
   await page.goto('about:blank');
-  await page.goto(`${baseUrl}#seed=1&steps=30`);
+  await page.goto(`${baseUrl}#seed=3&steps=30`);
   await waitForFrames(page, 33);
   const mixed = await page.evaluate(() => ({
     archetypes: new Set(cy.nodes('[type="lock"]').map((node) => node.data('archetype')).filter(Boolean)).size,
@@ -522,7 +522,7 @@ async function download(page, buttonId) {
   }
   const badPlans = plans.filter(Boolean);
   check('archetypes: every plan draws all nodes, circles touch at the lock, passages and labels stay clear of each other',
-    plans.length === 28 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
+    plans.length === 29 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
   const lone = await page.evaluate(() => {
     // one direction of a passage, with nothing leading back: the plan has no way to draw it
     const { graph } = view.archetypes.find((entry) => entry.id === 'tool-assist').graphs[1];
@@ -599,12 +599,12 @@ async function download(page, buttonId) {
   await page.waitForSelector('#detail-complexities button');
   const chest = await page.$$eval('#detail-complexities dd', (terms) => terms.map((term) => term.textContent));
   check('archetypes: the detail names what it is applied as and can receive', chest.join(' / ')
-    === 'New way, Lock moved deeper, Key locked away, Trapped container / Lock moved deeper, Key locked away, One more key, Added clue',
+    === 'New way, Lock moved deeper, Key locked away, Trapped container / Lock moved deeper, Key locked away, One more key, Added clue, Spent key',
     chest.join(' / '));
   await page.click('#detail-complexities button:text("One more key")');
   check('complexities: a link from an archetype selects it in its list, without the filters',
     (await page.textContent('#complexity-name')) === 'One more key' && (await page.isHidden('#browser'))
-    && (await page.isHidden('#filters')) && (await page.$$('#complexity-rows tr[data-id]')).length === 19);
+    && (await page.isHidden('#filters')) && (await page.$$('#complexity-rows tr[data-id]')).length === 20);
   await page.click('#complexity-rows tr[data-id="shared-supply"]');
   const onlyFor = await page.textContent('#complexity-only-for');
   await page.click('#complexity-rows tr[data-id="new-way"]');

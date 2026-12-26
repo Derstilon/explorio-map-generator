@@ -1,6 +1,10 @@
 from typing import List
 import networkx as nx
 
+# how many flavors and intent one node holds together; environment biomes don't count
+FLAVOUR_POOL_SIZE = 4
+
+
 class Node():
     @staticmethod
     def print_arguments(G: nx.DiGraph, node: str, keys: List[str]):

@@ -90,6 +90,14 @@
     guard a passage entrance'
   productions: [P8, P1m, P3a, P3b, P3c, P3d, P7c, P12b]
   archetypes: [locked-chest, pick-your-poison, ambush-at-the-gate, death-trap, cipher]
+- id: spent-key
+  name: Spent key
+  group: extend
+  status: implemented
+  play_pattern: One key of a lock shows it was already used; a lock that needs no other key stands open.
+  only_for: 'closed permanent AND or OR locks that cannot be failed and are not trapped'
+  productions: [P13]
+  archetypes: [locked-chest, pick-your-poison]
 - id: guarded-key
   name: Guarded key
   group: extend

@@ -23,6 +23,9 @@ edge to the trap's lock, but it is not an input of its gate and does not open it
 A lock or a key with `anchored`: true is never moved by a later production. A lock with `skippable`: true stands in
 front of a secret passage's entrance: the passage leads to an area that is reachable without opening it. The area behind
 such a lock has `access_mode` FAILABLE: the player can skip past it, so nothing needed is there.
+`intent` says why a node is there: `spent` on a clue that shows a key of its lock was already used. Such a lock is
+OPEN when it needs no other key, and keeps the `archetype` it had before.
+`enc_biome` and `intent` together hold at most four entries per node.
 A key or a lock with `guarded`: true has a danger around getting to it. A lock with `trapped`: true
 (a mimic, an alarm chest) sets off the trigger inside it when opened; the area inside it carries `bait`: true.
 Areas and keys carry `access_mode` like locks. Areas behind a lock that opens

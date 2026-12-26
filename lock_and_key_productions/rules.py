@@ -1,4 +1,4 @@
-"""Graph-grammar productions: P1–P9 from productions.md, P10–P12 from the owner's later decisions.
+"""Graph-grammar productions: P1–P9 from productions.md, P10–P13 from the owner's later decisions.
 
 Each production matches a small pattern (an area, an area with a lock, an area
 with a key, ...) with find_isomorphisms, picks one match with the seeded RNG
@@ -44,6 +44,12 @@ P11 puts a key in a Death trap's fail area that `disarms` the trap: a consolatio
 
 A failable lock that shuts again and has reusable keys (Death trap, Quick choice) leaves no one behind it: both its
 areas have a one-way way back.
+
+P13 turns a key, wherever it lies, into a note in its place telling that it was already used (`intent`: `spent`). Only on
+a closed, permanent AND or OR lock that cannot be failed; the lock opens when it needs no other key. The lock keeps its
+archetype and takes no more keys, and the note is `anchored`: it stays where the key was.
+
+An `intent` tells later layers why a node is there. It is set on the node alone and never spreads.
 
 Required content gets a choice of two (P12a, P12b) only where a wrong pick cannot lose the goal: it can be retried, or
 the fail area leads on. Such a lock and its right key are `anchored`: no production moves them apart.
@@ -433,11 +439,36 @@ def disarm(G, rng, match):
     G.nodes[key]['disarms'] = True
 
 
+def can_be_spent(G, match):
+    """A closed permanent AND or OR lock that cannot be failed, with no key spent yet, and an area not left with trap
+    keys alone. An OR lock must have no other working key: opened, it would leave that key without a use.
+    """
+    lock = G.nodes[G.nodes[match['key']]['lock']]
+    others = [G.nodes[key] for key in G.nodes[match['area']]['keys'] if key != match['key']]
+    alternatives = [key for key in lock['keys'] if key != match['key'] and G.nodes[key]['key_type'] != CLUE]
+    return (lock['logic_gate'] in (LogicGate.AND, LogicGate.OR) and lock['lock_state'] == LockState.CLOSED
+            and lock['open_mode'] == OpenMode.PERMANENT and lock['access_mode'] != FAILABLE
+            and not lock.get('trapped') and not lock.get('bypass')
+            and not Lock.is_spent(G, G.nodes[match['key']]['lock'])
+            and not (lock['logic_gate'] == LogicGate.OR and alternatives)
+            and (not any(key.get('trap') for key in others)
+                 or any(key['key_type'] != CLUE and not key.get('trap') for key in others)))
+
+
+def spend_key(G, rng, match):
+    key = G.nodes[match['key']]
+    lock = G.nodes[key['lock']]
+    key.update(key_type=CLUE, intent='spent', anchored=True)
+    key.pop('guarded', None)  # nothing is left to get
+    if lock['logic_gate'] == LogicGate.OR or all(G.nodes[other]['key_type'] == CLUE for other in lock['keys']):
+        lock['lock_state'] = LockState.OPEN
+
+
 def complexity_pattern() -> nx.DiGraph:
     """A lock in an area that can take one more key: not OR, not the entrance, not skippable, and not failable unless
     it is a NOR lock, whose keys are all traps.
 
-    The production also needs the lock to have a primary key and fewer than 3 inputs (can_take_a_key).
+    The production also needs the lock to have a primary key, no spent one and fewer than 3 inputs (can_take_a_key).
     """
     def fits(data):
         return (data['logic_gate'] != LogicGate.OR
@@ -557,9 +588,10 @@ def has_primary_key(G, match):
 
 
 def can_take_a_key(G, match):
-    """Fewer than 3 keys, not counting one that disarms the lock: that one is no input of its gate."""
+    """Fewer than 3 keys, not counting one that disarms the lock: that one is no input of its gate. A lock with a
+    spent key takes no more."""
     inputs = [key for key in G.nodes[match['lock']]['keys'] if not G.nodes[key].get('disarms')]
-    return len(inputs) < 3 and has_primary_key(G, match)
+    return len(inputs) < 3 and has_primary_key(G, match) and not Lock.is_spent(G, match['lock'])
 
 
 PRODUCTION_LIST = [
@@ -615,5 +647,8 @@ PRODUCTION_LIST = [
                AREA_PASSAGE, passage_to_lock),
     Production('P11', '11', 'meta', 'Disarm: a key in a Death trap\'s fail area that disarms the trap',
                death_trap_pattern(), disarm, not_disarmed),
+    Production('P13', '13', 'meta', 'Spent key: a key of a permanent AND or OR lock becomes a note telling it was '
+               'already used; a lock that needs no other key is open', area_with('key', key_type=PRIMARY, trap=lambda trap: not trap),
+               spend_key, can_be_spent),
 ]
 PRODUCTIONS = {production.name: production for production in PRODUCTION_LIST}

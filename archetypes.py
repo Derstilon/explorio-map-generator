@@ -14,7 +14,7 @@ from pathlib import Path
 import networkx as nx
 import yaml
 
-from nodes import AccessMode, KeyType, LockState, LogicGate, OpenMode, Reusability
+from nodes import AccessMode, KeyType, Lock, LockState, LogicGate, OpenMode, Reusability
 
 DEFAULT_PATH = Path(__file__).parent / 'data' / 'archetypes.yaml'
 
@@ -220,12 +220,13 @@ def load(path: Path = DEFAULT_PATH) -> Catalogue:
 
 def lock_key_usage(G: nx.DiGraph, lock: str) -> str | None:
     """Key usage of a lock, taken from its primary keys (all its keys when it has no primary key, e.g. a lock
-    opened by a clue alone): CONSUMABLE when any of them is consumable.
+    opened by a clue alone): CONSUMABLE when any of them is consumable. A spent key counts as the primary key it was.
 
     None when the lock has no keys or one of them is outside the matrix (DUNGEON).
     """
     keys = G.nodes[lock]['keys']
-    primary = {key for key in keys if G.nodes[key]['key_type'] == KeyType.PRIMARY}
+    primary = {key for key in keys
+               if G.nodes[key]['key_type'] == KeyType.PRIMARY or G.nodes[key].get('intent') == 'spent'}
     usages = {G.nodes[key]['reusability'] for key in primary or keys}
     if not usages or Reusability.DUNGEON in usages:
         return None
@@ -233,13 +234,16 @@ def lock_key_usage(G: nx.DiGraph, lock: str) -> str | None:
 
 
 def lock_archetype(catalogue: Catalogue, G: nx.DiGraph, lock: str) -> Archetype | None:
-    """The archetype of a lock node, or None when the lock lies outside the matrix (the DUNGEON entrance)."""
+    """The archetype of a lock node, or None when the lock lies outside the matrix (the DUNGEON entrance).
+
+    A lock with a spent key keeps the archetype it had before the key was used: it started closed.
+    """
     data = G.nodes[lock]
     key_usage = lock_key_usage(G, lock)
     if key_usage is None or data['open_mode'] == OpenMode.DUNGEON:
         return None
     gate: LogicGate = data['logic_gate']
-    state: LockState = data['lock_state']
+    state = LockState.CLOSED if Lock.is_spent(G, lock) else data['lock_state']
     return catalogue.lookup(key_usage, gate.name, data['open_mode'].name, data['access_mode'].name, state.name)
 
 

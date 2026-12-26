@@ -38,20 +38,38 @@ compare these links with what the productions do on generated graphs.
 *Proposed* entries are concepts only: a name, one line and the archetypes that
 could serve. Every entry has a schematic graph (`complexity_graphs.py`).
 
-## Proposed, not built
-
-None of this is in `data/complexities.yaml` or the generator yet.
-
-### Spent key
+## Spent key
 
 One of a lock's keys becomes a clue showing it was already used, such as one gem
-of three already set in the chest.
+of three already set in the chest (production P13, as likely as any other).
 
 - When the lock needs no other key, it is already open. It looks like an Ambush
   or Tripwire doorway, so the player is wary where there is nothing to fear.
-- Only for permanent locks that cannot be failed, with an AND or OR gate.
-- To build it: the lock keeps its archetype (which is worked out from the start
-  state today), and it takes no more keys.
+- Only for closed permanent AND or OR locks that cannot be failed. Trapped
+  chests and side locks are left alone.
+- The key can lie anywhere. A note takes its place and tells the story; it is
+  anchored, so it stays there.
+- The lock keeps its archetype and takes no more keys. An OR lock with another
+  working key is left alone: opened, it would leave that key without a use.
+- An area with a trap key keeps another ordinary key.
+
+## Intent
+
+Later layers of the dungeon have to understand why something is there. An intent
+is set on a node like a flavor:
+
+- It never spreads to neighbours; only biome flavors do.
+- Flavors and intent share one pool of at most four per node. The intent is
+  placed first, so a node with an intent takes at most three flavors.
+  Environment biomes are not part of the pool.
+
+| Intent | What the player should understand |
+|---|---|
+| `spent` | this was already used |
+
+## Proposed, not built
+
+None of this is in `data/complexities.yaml` or the generator yet.
 
 ### Skipping
 
@@ -67,24 +85,13 @@ turned into a lock.
 A skip is never the only way, nothing needed later is missed by taking it, and it
 moves no existing lock or key.
 
-### Intent
-
-Later layers of the dungeon have to understand why something is there, such as
-`spent` on a clue or `bypass` on a side lock. An intent is set on a node like a
-flavor:
-
-- It never spreads to neighbours; only biome flavors do.
-- Flavors and intent share one pool of at most four per node. The intent is
-  placed first, so a node with an intent takes at most three flavors.
-  Environment biomes are not part of the pool.
-- The lock, key and way of one skip each carry the intent, linked by a shared id.
+The lock, key and way of one skip should each carry an intent, linked by a shared id.
 
 | Intent | What the player should understand |
 |---|---|
 | `bypass` | a risky way past two obstacles |
 | `return` | you will not have to pay that again |
 | `drop` | this leads home |
-| `spent` | this was already used |
 
 For skips, later layers give the lock, key and way one motif that differs from
 the skipped locks, make the way noticeable from both ends (secret passages

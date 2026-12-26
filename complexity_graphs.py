@@ -78,6 +78,7 @@ GRAPHS = {
     'passage-moved-deeper': graph([A0, L1, A1, *BEYOND], passages=[('secret', 'A2', 'A0', False)]),
     'one-more-key': one_lock(key('K1', 'A0'), key('K2', 'A0', 'one more key', added=True)),
     'added-clue': one_lock(key('K1', 'A0'), key('K2', 'A0', 'clue', key_type='CLUE', added=True)),
+    'spent-key': one_lock(key('K1', 'A0'), key('K2', 'A0', 'spent key', key_type='CLUE', added=True)),
     'guarded-key': one_lock(key('K1', 'A0', 'guarded key', added=True, guarded=True)),
     'secret-passage-around-a-lock': one_lock(passages=[('secret', 'A0', 'A1', True)]),
     'side-lock-instead-of-passage': one_lock(key('K1', 'A1', added=True), side_lock=('A0', 'A1', 'on_line')),

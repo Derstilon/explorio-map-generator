@@ -15,7 +15,7 @@ DEFAULT_PATH = Path(__file__).parent / 'data' / 'complexities.yaml'
 GROUPS = ('enclose', 'extend')
 STATUSES = ('implemented', 'proposed')
 # what a complexity can be done to besides an archetype
-OTHER_TARGETS = ('side-lock', 'new-area', 'goal-key', 'secret-passage', 'way-back')
+OTHER_TARGETS = ('side-lock', 'new-area', 'goal-key', 'secret-passage')
 COMMON_FIELDS = ('id', 'name', 'group', 'status', 'play_pattern')
 FIELDS = {'implemented': ('productions', 'archetypes', 'notes', 'candidates'), 'proposed': ('candidates',)}
 

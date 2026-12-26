@@ -65,6 +65,19 @@ The key in the ambush area opens the way again after the fight. What holds the w
 open on entry, and what the ambushers use to shut it, are outside the story graph, so
 no key starts active and `starts_active` is gone.
 
+### Passage productions are simpler
+
+Replaces the parts of the entries below about P9b, P9c, P10 and the hidden keys.
+
+- **P9c is gone.** It took the far-side tool away and left a hidden passage as the only way back through a lock that
+  shuts again. Removing the consumable may come back later as difficulty tuning.
+- **P9b is part of P9.** Where a one-way way back leads out of a fail area, it stays visible and the passage adds only
+  the secret way in, as rarely as before.
+- **P10** turns a passage into a lock with one key behind it. There is no hidden key outside: skipping a lock is a
+  separate complexity. The rules that protected the skipped lock are gone.
+- **Long way from the fail area:** neither key is secret. From success the player opens the side lock and visits the
+  fail area; from the fail area they use the guarded key.
+
 ## 2026-12-25
 
 ### A required 50/50 comes in two kinds

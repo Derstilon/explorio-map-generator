@@ -90,18 +90,16 @@ def test_an_archetype_lists_every_different_graph_core_first(drawn):
         'ambush-at-the-gate': [(['P4'], None, [], 'one-area'), (['P4'], 'P8', [], 'one-area')],
         'tripwire-trap': [(['P5'], None, [], 'one-area-returns'),
                           (['P5'], 'P8', [], 'one-area-returns')],
-        'tool-assist': [(['P6'], None, [], 'one-area'), (['P6'], 'P9', [], 'one-area-secret'),
-                        (['P6'], 'P9c', [], 'one-area-secret')],
+        'tool-assist': [(['P6'], None, [], 'one-area'), (['P6'], 'P9', [], 'one-area-secret')],
         'sequence-lock': [(['P7a'], None, ['bypass'], 'two-areas'), (['P7a'], None, [], 'two-areas-bypass'),
                           (['P7ao'], None, [], 'two-areas-returns'), (['P7a'], 'P9', [], 'two-areas-bypass-secret'),
-                          (['P7ao'], 'P9', [], 'two-areas-returns-secret'),
-                          (['P7ao'], 'P9b', [], 'two-areas-returns-secret')],
+                          (['P7ao'], 'P9', [], 'two-areas-returns-secret')],
         'gambit-puzzle': [(['P7b'], None, [], 'two-areas'), (['P7b'], 'P9', [], 'two-areas-secret')],
         'death-trap': [(['P7c'], None, ['clue'], 'two-areas-returns'),
                        (['P7c'], None, [], 'two-areas-returns'),
-                       (['P7c'], 'P8', [], 'two-areas-returns'), (['P7c'], 'P9b', [], 'two-areas-secret'),
+                       (['P7c'], 'P8', [], 'two-areas-returns'), (['P7c'], 'P9', [], 'two-areas-returns-secret'),
                        (['P7c'], 'P11', [], 'two-areas-returns')],
-        'quick-choice': [(['P12a'], None, [], 'two-areas-returns'), (['P12a'], 'P9b', [], 'two-areas-returns-secret')],
+        'quick-choice': [(['P12a'], None, [], 'two-areas-returns'), (['P12a'], 'P9', [], 'two-areas-returns-secret')],
         'cipher': [(['P12b'], None, ['bypass', 'clue'], 'two-areas'), (['P12b'], None, [], 'two-areas-bypass'),
                    (['P12b'], 'P9', [], 'two-areas-bypass-secret')],
     }
@@ -113,7 +111,7 @@ def test_a_core_graph_has_no_additions_but_keeps_a_way_back(drawn):
         ways_back = {'returns'} if id in ('tripwire-trap', 'death-trap', 'quick-choice') else set()
         # sequence-lock's first core graph is the objective one, which has no way back
         assert {edge['mode'] for edge in core['edges']} == {'access', 'unlocks'} | ways_back, id
-        assert not any(node.get('key_type') == 'CLUE' or node.get('bypass') or node.get('secret') for node in core['nodes']), id
+        assert not any(node.get('key_type') == 'CLUE' or node.get('bypass') for node in core['nodes']), id
         assert all(node['lock'] in {lock['id'] for lock in core['nodes'] if lock['type'] == 'lock'}
                    for node in core['nodes'] if node['type'] == 'key'), id
 

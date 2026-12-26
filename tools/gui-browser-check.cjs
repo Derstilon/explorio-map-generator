@@ -413,7 +413,7 @@ async function download(page, buttonId) {
   // [passage, arrowhead at the start, arrowhead at the end, area nearest to the end]
   const passages = (id) => page.evaluate((selected) => {
     select(selected);
-    if (selected === 'sequence-lock') $('graph-next').click(); // its core graph leaves the secret lock out
+    if (selected === 'sequence-lock') $('graph-next').click(); // its core graph leaves the side lock out
     return [...document.querySelectorAll('#plan .plan-passage')].map((passage) => {
       const path = passage.querySelector('path');
       const end = path.getPointAtLength(path.getTotalLength());
@@ -422,7 +422,7 @@ async function download(page, buttonId) {
       return [passage.classList[1], path.hasAttribute('marker-start'), path.hasAttribute('marker-end'), nearest.dataset.id].join(' ');
     }).join();
   }, id);
-  check('archetypes: the secret lock has an arrowhead at both ends, the way back only at the first area',
+  check('archetypes: the side lock has an arrowhead at both ends, the way back only at the first area',
     (await passages('sequence-lock')) === 'bypass true true A2' && (await passages('tripwire-trap')) === 'returns false true A0',
     `${await passages('sequence-lock')}; ${await passages('tripwire-trap')}`);
   await page.evaluate(() => select('sequence-lock'));
@@ -514,13 +514,29 @@ async function download(page, buttonId) {
         : `${id} ${index + 1}: ${JSON.stringify({ touching, outside, apart, uncrossed, offCircles, clear, inside, drawn, named })}`;
     }, {
       id: archetype.id, index, nodes: archetype.graphs[index].graph.nodes.map((node) => node.id).sort().join(),
-      passageCount: archetype.graphs[index].graph.edges.filter((edge) => edge.mode === 'returns' || (edge.mode === 'secret' && edge.source < edge.target)).length
+      // a passage in both directions, or a way back with a secret way in beside it, is drawn as one line
+      passageCount: new Set(archetype.graphs[index].graph.edges.filter((edge) => ['returns', 'secret'].includes(edge.mode))
+        .map((edge) => [edge.source, edge.target].sort().join())).size
         + archetype.graphs[index].graph.nodes.filter((node) => node.bypass).length,
     }));
   }
   const badPlans = plans.filter(Boolean);
   check('archetypes: every plan draws all nodes, circles touch at the lock, passages and labels stay clear of each other',
-    plans.length === 30 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
+    plans.length === 28 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
+  const lone = await page.evaluate(() => {
+    // one direction of a passage, with nothing leading back: the plan has no way to draw it
+    const { graph } = view.archetypes.find((entry) => entry.id === 'tool-assist').graphs[1];
+    const back = graph.edges.find((edge) => edge.mode === 'secret');
+    try {
+      drawCirclePlan(document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
+        { ...graph, edges: graph.edges.filter((edge) => edge !== back) }, { lockLabels: () => [], keyLabels: () => [] });
+      return 'drawn';
+    } catch (error) {
+      return error.message;
+    }
+  });
+  check('archetypes: a one-way secret passage with nothing leading back is an error, not left out',
+    lone.startsWith('No way to draw the one-way secret passage'), lone);
   const shown = () => page.evaluate(() => [$('carousel').hidden ? 'no carousel' : $('graph-position').textContent,
     $('graph-caption').textContent, $('detail-shape').textContent].join(' | '));
   await page.evaluate(() => select('gate-lock'));
@@ -533,10 +549,10 @@ async function download(page, buttonId) {
   await page.click('#graph-next');
   turns.push(await shown());
   check('archetypes: the carousel starts at the core graph, turns both ways and wraps around', turns.join('\n') === [
-    'Graph 1 of 6 | The core of what P7a builds from area A0, without the secret lock. The secret lock is there because'
+    'Graph 1 of 5 | The core of what P7a builds from area A0, without the side lock. The side lock is there because'
       + ' the goal lies behind the lock: who fails takes the long way. | Two areas',
-    'Graph 6 of 6 | Built by P7ao, starting from area A0; then P9b replaces the one-way back with a secret passage (rare). | Two areas, one-way back and secret passage',
-    'Graph 2 of 6 | Built by P7a, starting from area A0. | Two areas, secret lock',
+    'Graph 5 of 5 | Built by P7ao, starting from area A0; then P9 adds a secret way in beside the one-way back (rare). | Two areas, one-way back and secret passage',
+    'Graph 2 of 5 | Built by P7a, starting from area A0. | Two areas, side lock',
   ].join('\n'), turns.join(' // '));
   await page.evaluate(() => select('death-trap'));
   await page.click('#graph-next');
@@ -554,7 +570,7 @@ async function download(page, buttonId) {
   await page.reload();
   await page.waitForSelector('#rows tr[data-id]');
   check('archetypes: the URL restores the shown graph',
-    (await page.textContent('#detail-name')) === 'Tool assist' && (await shown()).startsWith('Graph 2 of 3'), await shown());
+    (await page.textContent('#detail-name')) === 'Tool assist' && (await shown()).startsWith('Graph 2 of 2'), await shown());
   await page.evaluate(() => select('ambush-at-the-gate'));
   check('archetypes: another archetype starts at its first graph, and shows the ambush key',
     (await shown()).startsWith('Graph 1 of 2') && (await page.textContent('#plan .plan-key')) === 'K1consumable' && Boolean(await page.$('#plan .plan-key .guard')),
@@ -588,7 +604,7 @@ async function download(page, buttonId) {
   await page.click('#detail-complexities button:text("One more key")');
   check('complexities: a link from an archetype selects it in its list, without the filters',
     (await page.textContent('#complexity-name')) === 'One more key' && (await page.isHidden('#browser'))
-    && (await page.isHidden('#filters')) && (await page.$$('#complexity-rows tr[data-id]')).length === 21);
+    && (await page.isHidden('#filters')) && (await page.$$('#complexity-rows tr[data-id]')).length === 19);
   await page.click('#complexity-rows tr[data-id="shared-supply"]');
   const onlyFor = await page.textContent('#complexity-only-for');
   await page.click('#complexity-rows tr[data-id="new-way"]');

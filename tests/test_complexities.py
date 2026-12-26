@@ -38,20 +38,18 @@ def effects(before, G):
              if node in G and data['type'] != 'access' and areas_of(before, node) != areas_of(G, node)]
     secret = lambda H: {(u, v) for u, v, mode in H.edges(data='mode') if mode == 'secret'}
     added_passages, removed_passages = secret(G) - secret(before), secret(before) - secret(G)
-    returns = lambda H: {(u, v) for u, v, mode in H.edges(data='mode') if mode == 'returns'}
     found = []
 
     for lock in new_locks:
         if G.nodes[lock].get('guarded'):
             found.append(('guarded-approach', target(G, lock)))
         if G.nodes[lock].get('bypass'):
-            [outer] = areas_of(G, lock)
-            if G.nodes[outer].get('outcome') == 'fail':  # the lock that was failed
+            if removed_passages:
+                found.append(('side-lock-instead-of-passage', 'secret-passage'))
+            else:  # it leads on from the fail area of the lock that was failed
+                [outer] = areas_of(G, lock)
                 [failed] = [p for p in G.predecessors(outer) if G.nodes[p]['type'] == 'lock']
                 found.append(('long-way-from-fail-area', target(G, failed)))
-            else:
-                assert removed_passages
-                found.append(('side-lock-instead-of-passage', 'secret-passage'))
             continue
         if added_passages and removed_passages:
             found.append(('passage-moved-deeper', 'secret-passage'))
@@ -88,16 +86,9 @@ def effects(before, G):
             found.append(('one-more-key', target(G, lock)))
 
     if added_passages and not removed_passages:
-        removed_keys = set(before.nodes) - set(G.nodes)
-        if removed_keys:
-            [spare] = removed_keys
-            found.append(('passage-instead-of-far-side-tool', target(G, before.nodes[spare]['lock'])))
-        elif returns(before) - returns(G):
-            found.append(('passage-instead-of-way-back', 'way-back'))
-        else:
-            [(area, behind)] = [(u, v) for u, v in added_passages if G.edges[u, v]['entrance']]
-            [lock] = [p for p in G.predecessors(behind) if G.has_edge(area, p)]
-            found.append(('secret-passage-around-a-lock', target(G, lock)))
+        [(_, behind)] = [(u, v) for u, v in added_passages if G.edges[u, v]['entrance']]
+        [lock] = [p for p in G.predecessors(behind) if G.nodes[p]['type'] == 'lock' and not G.nodes[p].get('bypass')]
+        found.append(('secret-passage-around-a-lock', target(G, lock)))
     return found
 
 
@@ -207,3 +198,15 @@ def test_every_complexity_has_a_graph_that_marks_what_it_adds():
         ids = {node['id'] for node in graph['nodes']}
         assert len(ids) == len(graph['nodes']), id
         assert all({edge['source'], edge['target']} <= ids for edge in graph['edges']), id
+
+
+def test_a_schematic_passage_goes_both_ways():
+    for id, graph in GRAPHS.items():
+        secret = {(edge['source'], edge['target']) for edge in graph['edges'] if edge['mode'] == 'secret'}
+        assert secret == {(target, source) for source, target in secret}, id
+
+
+def test_the_side_lock_instead_of_a_passage_has_its_key_behind_it():
+    graph = GRAPHS['side-lock-instead-of-passage']
+    [key] = [node for node in graph['nodes'] if node['type'] == 'key']
+    assert {'source': 'A1', 'target': key['id'], 'mode': 'access'} in graph['edges']

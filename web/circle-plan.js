@@ -134,7 +134,7 @@ function areaMarker({ area, marker, centre }, hasPassage = false) {
   return group;
 }
 
-const PASSAGE_NAMES = { returns: 'one-way back', secret: 'secret passage', bypass: 'secret lock' };
+const PASSAGE_NAMES = { returns: 'one-way back', secret: 'secret passage', bypass: 'side lock' };
 
 // A way back, a secret passage or a bypass lock: a curve under the circles, from marker to marker. It leaves and enters a marker on
 // the circle away from that circle, so the arrowhead points at the marker and stays clear of the line. `depth` is how far
@@ -160,7 +160,7 @@ function passage({ mode, id, added, guarded, new_end: newEnd, on_line: onLine },
     d: `M${points[0]} C${points[1]} ${points[2]} ${points[3]}`, 'marker-end': `url(#${prefix}-${endHead})`,
     ...(mode === 'returns' ? {} : { 'marker-start': `url(#${prefix}-${startHead})` }),
   });
-  group.append(path, ...(onLine ? [] : [svgElement('text', { 'text-anchor': 'middle', class: 'minor' }, `${guarded ? 'guarded ' : ''}${PASSAGE_NAMES[mode]}`)]));
+  group.append(path, ...(onLine ? [] : [svgElement('text', { 'text-anchor': 'middle', class: 'minor' }, newEnd ? 'one-way back, secret way in' : `${guarded ? 'guarded ' : ''}${PASSAGE_NAMES[mode]}`)]));
   return group;
 }
 
@@ -209,7 +209,7 @@ function drawCirclePlan(svg, graph, { lockLabels, keyLabels, prefix = 'plan' }) 
   for (const mode of [...Object.keys(PASSAGE_NAMES).flatMap((name) => [name, `${name}-added`]), 'way', `secret-new`]) {
     const marker = svgElement('marker', {
       id: `${prefix}-${mode}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: mode.endsWith('-new') ? 8 : 5, markerHeight: mode.endsWith('-new') ? 8 : 5, orient: 'auto-start-reverse',
-      class: mode.replace('-new', '-added').replace('-', ' '),
+      class: mode.replace('-new', '').replace('-', ' '),
     });
     marker.append(svgElement('path', { d: 'M0,0L10,5L0,10z' }));
     defs.append(marker);
@@ -224,7 +224,13 @@ function drawCirclePlan(svg, graph, { lockLabels, keyLabels, prefix = 'plan' }) 
   const into = (lock, from) => graph.edges.find((edge) => edge.mode === 'access' && (from ? edge.source : edge.target) === lock);
   const bypasses = graph.nodes.filter((node) => node.bypass)
     .map(({ id, added, guarded, on_line, label }) => ({ mode: 'bypass', id, added, guarded, on_line, label, source: into(id, false).source, target: into(id, true).target }));
-  const passages = [...graph.edges.filter((edge) => edge.mode === 'returns' || (edge.mode === 'secret' && edge.source < edge.target)),
+  // a way back with a passage in beside it is one line: the way out, with a second, secret arrowhead at the end it leads in
+  const opposite = (edge, mode) => graph.edges.find((other) => other.mode === mode && other.source === edge.target && other.target === edge.source);
+  const lone = graph.edges.find((edge) => edge.mode === 'secret' && !opposite(edge, 'secret') && !opposite(edge, 'returns'));
+  if (lone) throw new Error(`No way to draw the one-way secret passage ${lone.source} to ${lone.target}`);
+  const passages = [...graph.edges.filter((edge) => (edge.mode === 'returns' && !opposite(edge, 'secret'))
+    || (edge.mode === 'secret' && (opposite(edge, 'returns') || (edge.source < edge.target && opposite(edge, 'secret')))))
+    .map((edge) => (edge.mode === 'secret' && opposite(edge, 'returns') ? { ...edge, new_end: true } : edge)),
     ...bypasses].sort((a, b) => span(a) - span(b));
   const ends = passages.flatMap((edge) => [edge.source, edge.target]);
   const crowded = new Set(ends.filter((id, index) => ends.indexOf(id) !== index));

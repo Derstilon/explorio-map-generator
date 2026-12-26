@@ -190,11 +190,11 @@ def test_a_death_trap_lock_stays_with_its_trap_key(name):
     assert PRODUCTIONS[name].apply(G, Random(0)), 'a sequence lock opens its fail area for good, so it may move'
 
 
-@pytest.mark.parametrize('name', ['P2d', 'P3d', 'P4d'])
-def test_the_only_way_out_of_a_fail_area_never_moves_behind_a_lock(name):
+@pytest.mark.parametrize('name', ['P2d', 'P3d', 'P4d', 'P10'])
+def test_a_way_in_beside_a_way_back_is_never_moved_or_turned_into_a_lock(name):
     G = base_graph()
     assert PRODUCTIONS['P7c'].apply(G, Random(0))
-    assert PRODUCTIONS['P9b'].apply(G, Random(0), allow_rare=True)
+    assert PRODUCTIONS['P9'].apply(G, Random(0), allow_rare=True)
     assert PRODUCTIONS[name].apply(G, Random(0)) is False
 
 
@@ -211,14 +211,52 @@ def test_a_death_trap_keeps_its_trap_keys_lock_and_way_out_in_one_area(seed, mon
         assert traps == {target} == set(access_parent(G, lock))
 
 
-def test_a_passage_replaces_the_way_back_from_a_fail_area():
+def test_a_passage_beside_a_way_back_from_a_fail_area_adds_only_the_way_in():
     G = base_graph()
     assert PRODUCTIONS['P7c'].apply(G, Random(0))
     [fail] = [node for node, data in G.nodes(data=True) if data.get('outcome') == 'fail']
-    assert PRODUCTIONS['P9b'].apply(G, Random(0), allow_rare=False) is False
-    assert PRODUCTIONS['P9b'].apply(G, Random(0), allow_rare=True)
-    assert G.edges[fail, 'A0']['mode'] == 'secret' and G.edges['A0', fail]['mode'] == 'secret'
-    assert PRODUCTIONS['P9b'].apply(G, Random(0), allow_rare=True) is False
+    assert PRODUCTIONS['P9'].apply(G, Random(0), allow_rare=False) is False
+    assert PRODUCTIONS['P9'].apply(G, Random(0), allow_rare=True)
+    assert G.edges[fail, 'A0']['mode'] == 'returns', 'the way out stays visible'
+    assert G.edges['A0', fail]['mode'] == 'secret' and G.edges['A0', fail]['found_from'] == fail
+    assert PRODUCTIONS['P9'].apply(G, Random(0), allow_rare=True) is False
+
+
+def test_no_passage_leads_into_a_fail_area_whose_lock_moved_away_from_its_way_back():
+    G = base_graph()
+    assert PRODUCTIONS['P7ao'].apply(G, Random(0)) and PRODUCTIONS['P1b'].apply(G, Random(0))
+    [fail] = [node for node, data in G.nodes(data=True) if data.get('outcome') == 'fail']
+    for seed in range(40):
+        H = G.copy()
+        PRODUCTIONS['P9'].apply(H, Random(seed), allow_rare=True)
+        assert fail not in {v for _, v in secret_edges(H)}, seed
+
+
+def test_a_way_back_to_the_fail_area_does_not_stop_a_passage_into_the_success_area():
+    G = base_graph()
+    assert PRODUCTIONS['P7ao'].apply(G, Random(0))
+    [success] = [node for node, data in G.nodes(data=True) if data.get('outcome') == 'success']
+    assert PRODUCTIONS['P9'].apply(G, Random(0), allow_rare=False)
+    assert secret_edges(G) == sorted([('A0', success), (success, 'A0')])
+
+
+@pytest.mark.parametrize('name', ['P6', 'P7c'])
+def test_a_passage_around_a_temporary_lock_is_permanent(name):
+    G = base_graph()
+    assert PRODUCTIONS[name].apply(G, Random(0))
+    assert PRODUCTIONS['P9'].apply(G, Random(0), allow_rare=True)
+    assert [G.edges[edge]['permanent'] for edge in secret_edges(G)] == [True] * len(secret_edges(G))
+
+
+@pytest.mark.parametrize('seed', range(40))
+def test_no_production_takes_away_a_way_back(seed, monkeypatch):
+    monkeypatch.setattr('lock_and_key_productions.rules.RARE_CHANCE', 0.8)
+    G, rng, ways = base_graph(), Random(seed), set()
+    for _ in range(30):
+        rng.choice(PRODUCTION_LIST).apply(G, rng)
+        now = {(u, v) for u, v, mode in G.edges(data='mode') if mode == 'returns'}
+        assert ways <= now
+        ways = now
 
 
 def test_a_trap_key_is_never_moved_away_from_its_lock():
@@ -275,7 +313,6 @@ def test_death_trap_has_a_way_back_from_its_fail_area():
     assert PRODUCTIONS['P7c'].apply(G, Random(0))
     returns = [(G.nodes[u].get('outcome'), v) for u, v, mode in G.edges(data='mode') if mode == 'returns']
     assert returns == [('fail', 'A0')]
-    assert PRODUCTIONS['P9'].apply(G, Random(0), allow_rare=True) is False, 'the way back already lets the player out'
 
 
 @pytest.mark.parametrize('name', ['P4', 'P5', 'P6', 'P7a', 'P7ao', 'P7b', 'P7c'])
@@ -353,8 +390,7 @@ def test_objective_moves_the_goal_into_its_success_area_which_the_fail_area_lead
     [bypass] = [lock for lock in locks if G.nodes[lock].get('bypass')]
     assert access_parent(G, 'K0') == [success]
     assert access_parent(G, bypass) == [fail] and access_children(G, bypass) == [success]
-    keys = {access_parent(G, key)[0]: G.nodes[key].get('secret', False) for key in G.nodes[bypass]['keys']}
-    assert keys == {fail: False, success: True}
+    assert sorted(access_parent(G, key)[0] for key in G.nodes[bypass]['keys']) == sorted([fail, success])
     assert (G.nodes[bypass]['lock_state'], G.nodes[bypass]['open_mode']) == (LockState.CLOSED, OpenMode.PERMANENT)
     assert {G.nodes[key]['reusability'] for key in G.nodes[bypass]['keys']} == {Reusability.REUSABLE}
     [main] = [lock for lock in locks if lock != bypass]
@@ -379,24 +415,6 @@ def test_an_optional_sequence_lock_has_one_way_ways_back_and_no_way_from_fail_to
     assert access_children(G, fail) == []
 
 
-@pytest.mark.parametrize('name', ['P2d', 'P3d', 'P4d'])
-@pytest.mark.parametrize('steps', [('P6', 'P9c'), ('P7c', 'P9b')])
-def test_a_passage_that_replaced_a_way_back_never_moves(steps, name):
-    G = base_graph()
-    for step in steps:
-        assert PRODUCTIONS[step].apply(G, Random(0), allow_rare=True)
-    before = secret_edges(G)
-    PRODUCTIONS[name].apply(G, Random(0), allow_rare=True)
-    assert secret_edges(G) == before
-
-
-def test_a_failable_lock_with_a_passage_keeps_its_far_side_tool():
-    G = base_graph()
-    assert PRODUCTIONS['P6'].apply(G, Random(0)) and PRODUCTIONS['P9'].apply(G, Random(0))
-    assert PRODUCTIONS['P2d'].apply(G, Random(0)), 'the passage now comes from the new area'
-    assert PRODUCTIONS['P9c'].apply(G, Random(0)) is False, 'one passage per failable lock'
-
-
 def test_tool_assist_leaves_the_spare_on_the_far_side():
     G = base_graph()
     before = set(G.nodes)
@@ -404,21 +422,6 @@ def test_tool_assist_leaves_the_spare_on_the_far_side():
     _, keys, [behind] = new_nodes(G, before)
     assert {G.nodes[key]['key_type']: access_parent(G, key)[0] for key in keys} == {
         KeyType.PRIMARY: 'A0', KeyType.SPARE: behind}
-
-
-def test_a_secret_passage_replaces_the_far_side_tool():
-    G = base_graph()
-    before = set(G.nodes)
-    assert PRODUCTIONS['P6'].apply(G, Random(0))
-    [lock], _, [behind] = new_nodes(G, before)
-    assert PRODUCTIONS['P9c'].apply(G, Random(0))
-    assert [G.nodes[key]['key_type'] for key in G.nodes[lock]['keys']] == [KeyType.PRIMARY]
-    assert G.nodes[behind]['keys'] == set()
-    assert G.edges[behind, 'A0']['mode'] == 'secret'
-    assert G.edges['A0', behind]['found_from'] == behind and G.edges['A0', behind]['permanent']
-    assert PRODUCTIONS['P9c'].apply(G, Random(0)) is False
-    archetypes.tag_locks(CATALOGUE, G)
-    assert G.nodes[lock]['archetype'] == 'tool-assist'
 
 
 @pytest.mark.parametrize('name, permanent', [('P5', False), ('P7ao', False), ('P7c', True)])
@@ -489,12 +492,6 @@ def test_variant_d_does_not_take_a_passage_by_its_far_end():
     G.nodes['A0']['access_mode'] = AccessMode.FAILABLE
     G.nodes[behind]['access_mode'] = AccessMode.OPTIONAL
     assert PRODUCTIONS['P2d'].apply(G, Random(0)) is False
-
-
-def test_a_secret_way_in_also_takes_a_passage_from_a_failable_area():
-    G, _ = graph_with_passage()
-    G.nodes['A0']['access_mode'] = AccessMode.FAILABLE  # variant d would not take it, but P10 moves nothing deeper
-    assert PRODUCTIONS['P10'].apply(G, Random(0))
 
 
 @pytest.mark.parametrize('name', ['P2d', 'P3d', 'P4d'])
@@ -710,7 +707,7 @@ def test_a_ciphers_clue_stays_in_front_of_it(seed):
     assert access_parent(G, clue) == ['A0'] and G.nodes[clue]['lock'] == 'L1'
 
 
-def test_a_secret_lock_stays_open_and_its_keys_are_never_used_up():
+def test_a_side_lock_stays_open_and_its_key_is_never_used_up():
     G, _ = graph_with_passage()
     assert PRODUCTIONS['P10'].apply(G, Random(0))
     [lock] = [node for node, data in G.nodes(data=True) if data.get('bypass')]
@@ -733,37 +730,15 @@ def test_a_disarm_key_leaves_room_for_another_trap():
     assert PRODUCTIONS['P8'].apply(G, Random(0))
 
 
-def test_the_lock_a_secret_way_in_skips_stays_beside_it():
-    G, behind = graph_with_passage()
-    assert PRODUCTIONS['P10'].apply(G, Random(0))
-    [lock] = [node for node in G.predecessors(behind) if not G.nodes[node].get('bypass')]
-    for name in ('P1b', 'P2b', 'P3b'):
-        for seed in range(20):
-            PRODUCTIONS[name].apply(G, Random(seed))
-    assert G.has_edge('A0', lock)
-
-
-def test_a_secret_way_in_needs_the_lock_it_skips_in_the_passages_area():
-    G, _ = graph_with_passage()
-    assert PRODUCTIONS['P1b'].apply(G, Random(0)), 'the tool assist moves behind a chest, the passage stays'
-    assert PRODUCTIONS['P10'].apply(G, Random(0)) is False
-
-
-def test_no_secret_way_into_an_area_with_a_one_way_back():
-    G = base_graph()
-    assert PRODUCTIONS['P7ao'].apply(G, Random(0)) and PRODUCTIONS['P9'].apply(G, Random(0))
-    assert PRODUCTIONS['P10'].apply(G, Random(0)) is False, 'a player who failed could get in and drop back'
-
-
-def test_a_secret_way_in_replaces_a_passage_with_a_lock():
+def test_a_side_lock_replaces_a_passage_and_has_its_only_key_behind_it():
     G, behind = graph_with_passage()
     before = set(G.nodes)
     assert PRODUCTIONS['P10'].apply(G, Random(0))
     [lock], keys, _ = new_nodes(G, before)
     assert secret_edges(G) == [] and G.nodes[lock]['bypass']
     assert access_parent(G, lock) == ['A0'] and access_children(G, lock) == [behind]
-    assert {access_parent(G, key)[0]: G.nodes[key].get('secret', False) for key in keys} == {'A0': True, behind: False}
-    assert PRODUCTIONS['P9'].apply(G, Random(0)) is False, 'no passage beside the secret lock'
+    assert [access_parent(G, key)[0] for key in keys] == [behind]
+    assert PRODUCTIONS['P9'].apply(G, Random(0)) is False, 'no passage beside the side lock'
 
 
 def test_a_death_trap_is_disarmed_from_its_fail_area_once():

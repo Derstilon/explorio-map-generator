@@ -87,6 +87,7 @@ main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0
 .swatch { width: 18px; height: 14px; border: 2px solid; flex: none; }
 .swatch.access { border-radius: 4px; }
 .swatch.lock { transform: rotate(45deg) scale(.75); }
+.swatch.lock.trapped { outline: 2px solid #d11f1a; outline-offset: 1px; }
 .swatch.key { border-radius: 50%; }
 .swatch.edge { height: 0; border-width: 2px 0 0; }
 .swatch.edge.unlocks { border-top-style: dashed; }

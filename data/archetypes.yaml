@@ -204,6 +204,8 @@
   - 'Lock: a chest, a door with sockets, an unfinished mechanism such as a drawbridge or a millstone.'
   - 'Keys: items are safe, because they are used up only where they belong. They need to have no other use, or to come from
     a supply that refills.'
+  - 'A chest around a tripwire''s trigger is trapped (a mimic, an alarm chest): opening it sets the trigger off. A clue
+    tells it apart, and its key is needed for nothing else.'
 - id: toll-path
   combination:
     key_usage: CONSUMABLE

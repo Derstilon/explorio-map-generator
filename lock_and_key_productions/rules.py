@@ -41,6 +41,13 @@ archetype depends on it (Ambush); for any other key the starting state is left o
 locks have an ordinary key too. A trap key never lies in an area without an ordinary key: its area has to hold one for
 another lock when it is added (beside_a_key), and whatever moves a key away leaves a new one there.
 
+`guarded` marks a danger around getting a key; a key locked away later hands the mark to its new lock. Pick your
+poison's consumable keys are guarded, which is their price.
+
+P1m puts a chest around a Tripwire's trigger: the chest is `trapped`, so opening it (with a key of its own, needed for
+nothing else) sets the trigger off. It always comes with a clue. The area inside the chest is `bait`: no production
+builds in it, so nothing the player needs is ever in there, and it may hold a trap key alone.
+
 Rare matches: a secret passage into a fail area is unusual, so P9 and P9b use such a match only with RARE_CHANCE.
 """
 from dataclasses import dataclass
@@ -84,8 +91,13 @@ SAFE_AREA = area_pattern(access_mode=not_failable)
 # A closed NOR lock (Death trap) stays put: its trap key forces the player into the fail area, from which they retry, so
 # the key, the lock and the way back belong in one area.
 MOVABLE_LOCK = area_with('lock', lock_state=LockState.CLOSED, logic_gate=lambda gate: gate != LogicGate.NOR)
-# a trap key is not hidden behind a lock of its own: it has to be one of the choices
-AREA_KEY = area_with('key', trap=lambda trap: not trap)
+# a trap key is not hidden behind a lock of its own: it has to be one of the choices. An anchored key stays where it
+# is: a trapped chest's clue has to be found before the chest is opened
+AREA_KEY = area_with('key', trap=lambda trap: not trap, anchored=lambda anchored: not anchored)
+
+
+# a trigger that is set off once: the only trap that still makes sense as the content of a chest
+TRIGGER_KEY = area_with('key', trap=True)
 
 
 def goal_area_pattern() -> nx.DiGraph:
@@ -142,6 +154,8 @@ def lock_in_front(G, match, gate, state, mode):
     behind = Access.add_new_access(G, lock, access)
     if moved:
         move(G, moved, area, behind)
+        if 'key' in match and G.nodes[moved].pop('guarded', False):
+            G.nodes[lock]['guarded'] = True
     move_passage_entrance(G, match, behind)
     return area, lock, behind, access
 
@@ -149,6 +163,16 @@ def lock_in_front(G, match, gate, state, mode):
 def chest(G, rng, match):
     area, lock, _, _ = lock_in_front(G, match, LogicGate.AND, LockState.CLOSED, OpenMode.PERMANENT)
     Key.add_new_key(G, C, PRIMARY, lock, area)
+
+
+def trapped_chest(G, rng, match):
+    """A chest around a trap key: opening the chest sets the trigger off."""
+    area, lock, behind, _ = lock_in_front(G, match, LogicGate.AND, LockState.CLOSED, OpenMode.PERMANENT)
+    G.nodes[lock]['trapped'] = True
+    G.nodes[behind]['bait'] = True
+    # nobody has to open this chest, wherever it stands
+    Key.add_new_key(G, C, PRIMARY, lock, area, OPTIONAL)
+    G.nodes[Key.add_new_key(G, R, CLUE, lock, area, OPTIONAL)]['anchored'] = True
 
 
 def gate(G, rng, match):
@@ -160,9 +184,9 @@ def gate(G, rng, match):
 def decision(G, rng, match):
     area, lock, _, _ = lock_in_front(G, match, LogicGate.OR, LockState.CLOSED, OpenMode.PERMANENT)
     Key.add_new_key(G, R, CLUE, lock, area)
-    Key.add_new_key(G, C, PRIMARY, lock, area)
-    if G.nodes[lock]['access_mode'] == REQUIRED:  # the player has to pass, so there has to be a choice
-        Key.add_new_key(G, C, PRIMARY, lock, area)
+    choices = 2 if G.nodes[lock]['access_mode'] == REQUIRED else 1  # where the player has to pass, there is a choice
+    for _ in range(choices):
+        G.nodes[Key.add_new_key(G, C, PRIMARY, lock, area)]['guarded'] = True
 
 
 def ambush(G, rng, match):
@@ -365,7 +389,7 @@ def complexity_pattern() -> nx.DiGraph:
     def fits(data):
         return (len(data['keys']) < 3 and data['logic_gate'] != LogicGate.OR
                 and (data['access_mode'] != FAILABLE or data['logic_gate'] == LogicGate.NOR)
-                and data['open_mode'] != OpenMode.DUNGEON)
+                and data['open_mode'] != OpenMode.DUNGEON and not data.get('trapped'))
     return area_with('lock', where=fits)
 
 
@@ -417,6 +441,7 @@ class Production:
         """
         matches = [{pattern_node: node for node, pattern_node in match.items()}
                    for match in find_isomorphisms(G, self.pattern)]
+        matches = [match for match in matches if not G.nodes[match['area']].get('bait')]
         if self.requires:
             matches = [match for match in matches if self.requires(G, match)]
         rare = [match for match in matches if self.rare and self.rare(G, match)]
@@ -442,6 +467,12 @@ def beside_a_key(G, match):
     return any(key['key_type'] != CLUE and not key.get('trap') for key in keys)
 
 
+def is_tripwire_trigger(G, match):
+    lock = G.nodes[G.nodes[match['key']]['lock']]
+    return (lock['logic_gate'], lock['lock_state'], lock['open_mode']) == (LogicGate.NOR, LockState.OPEN,
+                                                                          OpenMode.PERMANENT)
+
+
 def both(first, second):
     return lambda G, match: first(G, match) and second(G, match)
 
@@ -460,6 +491,8 @@ PRODUCTION_LIST = [
     Production('P1b', '1', 'spread', 'Chest: put an existing closed lock behind a new AND lock',
                MOVABLE_LOCK, chest),
     Production('P1c', '1', 'spread', 'Chest: put an existing key behind a new AND lock', AREA_KEY, chest),
+    Production('P1m', '1', 'filler', 'Trapped chest: put a Tripwire trigger inside a chest, with a clue; opening the '
+               'chest sets the trigger off', TRIGGER_KEY, trapped_chest, both(is_tripwire_trigger, beside_a_key)),
     Production('P2a', '2', 'filler', 'Gate: a temporary OR lock with a reusable key on each side, new area',
                ANY_AREA, gate),
     Production('P2b', '2', 'filler', 'Gate: put an existing closed lock behind a gate', MOVABLE_LOCK, gate),

@@ -32,6 +32,15 @@ or [[wiki/questions/scope-and-open-questions|Scope and open questions]].
 
 ## 2026-12-25
 
+### Guarded keys and trapped chests
+
+Pick your poison's consumable keys are tagged `guarded`; a key locked away later passes the tag to its new lock. A
+chest may go around a Tripwire's trigger (P1m): it is `trapped`, opening it sets the trigger off, it always has a clue,
+and nothing else is ever built inside it. Death trap's trap keys stay where they are; a Sequence Lock's trap key is not
+put in a chest, as it only acts when used on its lock. `guarded` is only a mark: placing a
+danger there is the content step's job, and the generator does not read it. A trapped
+chest's clue is never moved: it stays on the way to the chest, even when the chest moves deeper.
+
 ### Failing a Sequence Lock that holds the goal leads the long way round
 
 No passage from the area before the lock. A secret lock leads from the fail area to the success area: an ordinary key on

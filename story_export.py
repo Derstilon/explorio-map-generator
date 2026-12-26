@@ -15,7 +15,9 @@ area to the fail area beside it. Edge mode `secret`: a secret passage, present i
 `returns` and `secret` edges carry `permanent`: true where the lock they lead around is temporary. The two may look alike
 in the game; a one-way way back is used once (its entrance opens, crumbles and shuts).
 A lock with `bypass`: true is the long way from a fail area (`costly`: true) to the success area; it has no archetype.
-Keys with `secret`: true are hidden.
+Keys with `secret`: true are hidden. A lock or a key with `anchored`: true is never moved by a later production.
+`guarded`: true marks a danger around getting a key, or around a lock that holds such a key. A lock with `trapped`: true
+(a mimic, an alarm chest) sets off the trigger inside it when opened; the area inside it carries `bait`: true.
 Areas and keys carry `access_mode` like locks. Areas behind a lock that opens
 several areas carry `outcome`: `success`, `fail` or `choice`.
 Keys that are active before the player does anything carry `starts_active`: true.

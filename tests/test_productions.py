@@ -308,11 +308,18 @@ def test_multiple_area_locks_mark_each_outcome(name, outcomes):
     assert sorted(G.nodes[area]['outcome'] for area in areas) == outcomes
 
 
-def test_death_trap_has_a_way_back_from_its_fail_area():
-    G = base_graph()
-    assert PRODUCTIONS['P7c'].apply(G, Random(0))
-    returns = [(G.nodes[u].get('outcome'), v) for u, v, mode in G.edges(data='mode') if mode == 'returns']
-    assert returns == [('fail', 'A0')]
+@pytest.mark.parametrize('name', ['P7c', 'P12a'])
+def test_both_areas_behind_a_temporary_failable_lock_with_reusable_keys_have_a_way_back(name):
+    shapes = set()
+    for seed in range(20):
+        G = base_graph()
+        assert PRODUCTIONS[name].apply(G, Random(seed))
+        areas = {data['outcome']: node for node, data in G.nodes(data=True) if 'outcome' in data}
+        returns = {(u, v) for u, v, mode in G.edges(data='mode') if mode == 'returns'}
+        assert (areas['fail'], 'A0') in returns and len(returns) == 2
+        [target] = [v for u, v in returns if u == areas['success']]
+        shapes.add('A0' if target == 'A0' else 'fail' if target == areas['fail'] else target)
+    assert shapes == {'A0', 'fail'}
 
 
 @pytest.mark.parametrize('name', ['P4', 'P5', 'P6', 'P7a', 'P7ao', 'P7b', 'P7c'])
@@ -675,7 +682,6 @@ def test_a_quick_choice_can_be_retried_and_keeps_its_two_keys_together():
     [lock], keys, areas = new_nodes(G, before)
     fail, success = (next(a for a in areas if G.nodes[a]['outcome'] == outcome) for outcome in ('fail', 'success'))
     assert access_parent(G, 'K0') == [success] and G.nodes[success]['access_mode'] == AccessMode.REQUIRED
-    assert {(u, v) for u, v, mode in G.edges(data='mode') if mode == 'returns'} == {(fail, 'A0'), (success, 'A0')}
     assert all(G.nodes[key]['reusability'] == Reusability.REUSABLE for key in keys)
     assert PRODUCTIONS['P1b'].apply(G, Random(0)) is False
     for seed in range(20):

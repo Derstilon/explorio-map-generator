@@ -38,6 +38,12 @@ Some passages are secret from both sides, by chance; the rest only from outside.
 a fail area that has no other way out. In the generator that is a fail area without a one-way way back: the long way
 through a side lock does not count. The chance is one in four (`BOTH_SIDES_CHANCE`, not set by the owner).
 
+### Both areas behind a temporary failable lock lead back
+
+Behind a failable lock that shuts again and has reusable keys (P7c Death trap, P12a Quick Choice), the fail area and the
+success area each have a one-way way back. The seed picks between two shapes: both lead straight to the area before the
+lock, or the success area leads to the fail area and on from there.
+
 ### Complexities are their own category
 
 What a production does with a lock relative to the graph is a

@@ -40,6 +40,9 @@ already. P10 puts one in place of a secret passage, with its only key behind it.
 
 P11 puts a key in a Death trap's fail area that `disarms` the trap: a consolation for falling.
 
+A failable lock that shuts again and has reusable keys (Death trap, Quick choice) leaves no one behind it: both its
+areas have a one-way way back.
+
 Required content gets a choice of two (P12a, P12b) only where a wrong pick cannot lose the goal: it can be retried, or
 the fail area leads on. Such a lock and its right key are `anchored`: no production moves them apart.
 
@@ -244,6 +247,13 @@ def add_return(G, behind, area):
     G.add_edge(behind, area, mode='returns', **permanence(G, behind))
 
 
+def add_ways_back(G, rng, area, fail, success):
+    """A way back from both areas behind a lock in `area`. The success area's leads there too or, picked with rng,
+    to the fail area and on from there."""
+    add_return(G, fail, area)
+    add_return(G, success, rng.choice((fail, area)))
+
+
 def add_secret_passage(G, rng, area, behind):
     """A secret passage both ways; the edge from `area` is its entrance.
 
@@ -351,8 +361,7 @@ def quick_choice(G, rng, match):
     area = match['area']
     fail, success = add_choice_of_two(G, area, OpenMode.TEMPORARY, R)
     move(G, match['goal'], area, success)
-    add_return(G, fail, area)
-    add_return(G, success, area)  # the lock shuts again behind the player
+    add_ways_back(G, rng, area, fail, success)
 
 
 def cipher(G, rng, match):
@@ -379,9 +388,9 @@ def death_trap(G, rng, match):
     lock = add_lock(G, area, LogicGate.NOR, LockState.CLOSED, OpenMode.TEMPORARY, FAILABLE)
     add_trap_key(G, R, lock, area, OPTIONAL)
     Key.add_new_key(G, R, CLUE, lock, area, OPTIONAL)
-    _, fail = two_outcomes(G, area, lock, ('success', OPTIONAL), ('fail', FAILABLE))
+    success, fail = two_outcomes(G, area, lock, ('success', OPTIONAL), ('fail', FAILABLE))
     # failing forces the player in, so there has to be a way out to retry
-    add_return(G, fail, area)
+    add_ways_back(G, rng, area, fail, success)
 
 
 def primary_key(G, lock):
@@ -584,10 +593,10 @@ PRODUCTION_LIST = [
     Production('P7b', '7b', 'filler', 'Gambit: one failable lock in front of two equal areas, one opens for good',
                SAFE_AREA, gambit),
     Production('P7c', '7c', 'filler', 'Death trap: a failable NOR lock with a trap key beside another key and a clue, '
-               'in front of a success area and a fail area that returns to the area before it', SAFE_AREA, death_trap,
+               'in front of a success area and a fail area, both with a way back', SAFE_AREA, death_trap,
                beside_a_key),
     Production('P12a', '12a', 'objective', 'Quick choice: the goal moves behind a choice of two that can be retried: a '
-               'wrong pick drops into a fail area that returns', SAFE_AREA_WITH_GOAL, quick_choice),
+               'wrong pick drops into a fail area; both areas have a way back', SAFE_AREA_WITH_GOAL, quick_choice),
     Production('P12b', '12b', 'objective', 'Cipher: the goal moves behind a choice of two made once; the fail area '
                'leads there too, the long way', SAFE_AREA_WITH_GOAL, cipher),
     Production('P8', '8', 'meta', 'Complexity increase: one more key on a non-OR lock with fewer than 3 keys, not '

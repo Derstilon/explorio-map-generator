@@ -72,15 +72,10 @@ def effects(before, G):
             found.append(('new-way', 'new-area'))
         for node in moved:
             data = G.nodes[node]
-            [area] = areas_of(G, node)
             if data['type'] == 'lock':
                 found.append(('lock-moved-deeper', target(G, node)))
             elif data.get('role') == 'goal':
-                # a lock made for the goal marks the outcome of its areas
-                if G.nodes[area].get('outcome') == 'success':
-                    found.append(('goal-moved-deeper', 'goal-key'))
-                else:
-                    found.append(('key-locked-away', 'goal-key'))
+                found.append(('key-locked-away', 'goal-key'))
             elif data.get('trap'):
                 found.append(('trapped-container', target(G, data['lock'])))
             else:
@@ -184,7 +179,7 @@ def test_archetypes_and_complexities_link_both_ways():
 
 def test_proposed_complexities_have_only_a_line_and_candidates():
     proposed = [entry for entry in COMPLEXITIES.values() if entry.status == 'proposed']
-    assert len(proposed) == 5
+    assert len(proposed) == 6
     assert all(not (entry.productions or entry.archetypes or entry.notes) for entry in proposed)
 
 
@@ -213,7 +208,8 @@ def test_a_broken_entry_is_rejected(change, message):
 def test_every_complexity_has_a_graph_that_marks_what_it_adds():
     assert set(GRAPHS) == set(COMPLEXITIES)
     for id, graph in GRAPHS.items():
-        assert any(item.get('added') or item.get('new_end') for item in graph['nodes'] + graph['edges']), id
+        marks = ('added', 'new_end', 'new_guard')
+        assert any(item.get(mark) for item in graph['nodes'] + graph['edges'] for mark in marks), id
         ids = {node['id'] for node in graph['nodes']}
         assert len(ids) == len(graph['nodes']), id
         assert all({edge['source'], edge['target']} <= ids for edge in graph['edges']), id
@@ -232,5 +228,34 @@ def test_the_side_lock_instead_of_a_passage_has_its_key_behind_it():
 
 
 def test_every_drawn_passage_says_which_side_it_is_secret_from():
-    sides = [edge.get('secret_from') for drawn in GRAPHS.values() for edge in drawn['edges'] if edge['mode'] == 'secret']
+    edges = [edge for drawn in GRAPHS.values() for edge in drawn['edges']]
+    sides = [edge.get('secret_from') for edge in edges if edge['mode'] == 'secret']
     assert sides and set(sides) == {'outside'}
+
+
+# the locks each drawn key opens, wherever a drawing has more than one lock
+OPENS = {
+    'lock-moved-deeper': {},
+    'passage-moved-deeper': {},
+    'side-lock-instead-of-passage': {'K1': ['L2']},
+    'long-way-from-fail-area': {'K1': ['L2'], 'K2': ['L2']},
+    'two-lock-bypass': {'K1': ['L3']},
+    'return-shortcut': {'K1': ['L1'], 'K2': ['L2']},
+    'far-end-drop': {'K1': ['L4']},
+    'borrowed-key': {'K1': ['L1', 'L2']},
+    'same-key-shortcut': {'K1': ['L2', 'L3']},
+    'shared-key': {'K1': ['L1', 'L2']},
+    'shared-supply': {'K1': ['L1', 'L2'], 'K2': ['L1', 'L2']},
+}
+
+
+def test_every_drawn_key_names_its_locks_where_there_is_more_than_one():
+    named = {id: {node['id']: node.get('opens') for node in drawn['nodes'] if node['type'] == 'key'}
+             for id, drawn in GRAPHS.items() if sum(node['type'] == 'lock' for node in drawn['nodes']) > 1}
+    assert named == OPENS
+
+
+def test_guarded_approach_adds_only_the_guard():
+    drawn = GRAPHS['guarded-approach']
+    assert not any(item.get('added') or item.get('new_end') for item in drawn['nodes'] + drawn['edges'])
+    assert [node['id'] for node in drawn['nodes'] if node.get('new_guard')] == ['L1']

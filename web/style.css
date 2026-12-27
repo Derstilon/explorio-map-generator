@@ -171,6 +171,8 @@ input[type=search] { width: 100%; padding: 6px 8px; border: 1px solid var(--line
 .plan text { font-size: 13px; fill: var(--text); }
 .plan .major { font-weight: 700; }
 .plan .minor { fill: var(--muted); }
+.plan text.lock-id { font-size: 12px; font-weight: 700; fill: #fff; }
+.plan-lock.added text.lock-id { fill: var(--text); }
 .plan-circle { fill: none; stroke: #3b6ea8; stroke-width: 3; }
 .plan-circle.fail { stroke: #b23a36; }
 .plan-area circle { fill: #dbe9f8; stroke: #3b6ea8; stroke-width: 3; }
@@ -194,10 +196,12 @@ input[type=search] { width: 100%; padding: 6px 8px; border: 1px solid var(--line
 .plan-passage.added path { stroke: #d97706; stroke-width: 4; }
 .plan marker.added path { fill: #d97706; }
 /* a secret passage turned into an ordinary way: solid, in the colour of the areas */
+.plan-passage.way path { stroke: #3b6ea8; stroke-dasharray: none; }
 .plan-way path { fill: none; stroke: #3b6ea8; stroke-width: 3; }
 .plan marker.way path { fill: #3b6ea8; }
-.plan-key circle.guard, .plan-key.added circle.guard { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-dasharray: 5 3; }
-.plan-lock path.guard { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-dasharray: 5 3; }
+.plan-key circle.guard, .plan-key.added circle.guard { fill: var(--bg); stroke: var(--text); stroke-width: 2.5; stroke-dasharray: 5 3; }
+.plan-lock path.guard { fill: var(--bg); stroke: var(--text); stroke-width: 2.5; stroke-dasharray: 5 3; }
+.plan-lock.new-guard path.guard { stroke: #d97706; }
 .swatch.key.guarded { outline: 2px dashed #1f2328; outline-offset: 2px; }
 .legend-row { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; }
 .tag { display: inline-block; margin-right: 6px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; }

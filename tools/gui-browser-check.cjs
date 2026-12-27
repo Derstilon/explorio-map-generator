@@ -463,7 +463,12 @@ async function download(page, buttonId) {
   check('archetypes: the URL restores filters, hidden unused ones, grouping and sorting',
     (await rowNames()) === 'Tool assist,Quick Choice,Gate Lock,Death Trap,Ambush at the Gate' && (await groups()).length === 0
     && (await page.isChecked('#hide-unused')) && !(await page.isChecked('#group')), await rowNames());
+  // a guard outline lies under its marker and is filled, so no line runs through the gap between them
+  const badGuards = (plan) => page.evaluate((plan) => [...document.querySelectorAll(`${plan} .guard`)]
+    .filter((guard) => guard.previousElementSibling || getComputedStyle(guard).fill === 'none')
+    .map((guard) => guard.parentElement.dataset.id), plan);
   const plans = [];
+  const badMarks = [];
   for (const [archetype, index] of generated.flatMap((entry) => entry.graphs.map((_, i) => [entry, i]))) {
     plans.push(await page.evaluate(({ id, index, nodes, passageCount }) => {
       select(id);
@@ -488,7 +493,7 @@ async function download(page, buttonId) {
       const apart = lines.length < 2 || lines[0].slice(25).filter((a) => !approaching(a))
         .every((a) => lines[1].slice(25).filter((b) => !approaching(b)).every((b) => Math.hypot(a.x - b.x, a.y - b.y) > 4));
       const labels = [...document.querySelectorAll('#plan text')];
-      const uncrossed = labels.every((label) => {
+      const uncrossed = labels.filter((label) => !label.matches('.lock-id')).every((label) => {
         const box = label.getBBox();
         return lines.every((points) => !points.some(({ x, y }) => x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height));
       });
@@ -519,8 +524,18 @@ async function download(page, buttonId) {
         .map((edge) => [edge.source, edge.target].sort().join())).size
         + archetype.graphs[index].graph.nodes.filter((node) => node.bypass).length,
     }));
+    const { nodes } = archetype.graphs[index].graph;
+    const keys = nodes.some((node) => node.bypass) ? nodes.filter((node) => node.type === 'key') : [];
+    const wrong = await page.evaluate((keys) => keys.filter(({ id, lock }) => (
+      !document.querySelector(`#plan [data-id="${id}"] tspan`).textContent.endsWith(`→ ${lock}`)
+      || ![...document.querySelectorAll('#plan .lock-id')].some((text) => text.textContent === lock)
+    )).map(({ id }) => id), keys);
+    wrong.push(...await badGuards('#plan'));
+    if (wrong.length) badMarks.push(`${archetype.id} ${index + 1}: ${wrong.join()}`);
   }
   const badPlans = plans.filter(Boolean);
+  check('archetypes: beside a side lock every key names its lock, and every guard lies under its marker',
+    !badMarks.length, badMarks.slice(0, 3).join(' | '));
   check('archetypes: every plan draws all nodes, circles touch at the lock, passages and labels stay clear of each other',
     plans.length === 38 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
   const lone = await page.evaluate(() => {
@@ -613,14 +628,35 @@ async function download(page, buttonId) {
   await page.click('#complexity-rows tr[data-id="one-more-key"]');
   await page.screenshot({ path: screenshotPath.replace(/\.png$/, '-complexities.png') });
   const undrawn = [];
+  const mislabelled = [];
+  const newGuards = [];
+  const lockLooks = {};
   for (const id of await page.$$eval('#complexity-rows tr[data-id]', (rows) => rows.map((row) => row.dataset.id))) {
     await page.click(`#complexity-rows tr[data-id="${id}"]`);
     const [drawn, nodes] = await page.evaluate(() => [document.querySelectorAll('#complexity-plan [data-id]').length,
       view.complexities.find((entry) => entry.id === view.complexity).graph.nodes.length]);
     if (drawn !== nodes) undrawn.push(`${id} ${drawn}/${nodes}`);
+    const wrong = await page.evaluate(() => view.complexities.find((entry) => entry.id === view.complexity).graph.nodes
+      .filter((node) => node.opens && document.querySelector(`#complexity-plan [data-id="${node.id}"] tspan`).textContent
+        !== `${node.label} → ${node.opens.join(', ')}`).map((node) => node.id));
+    wrong.push(...await badGuards('#complexity-plan'));
+    if (wrong.length) mislabelled.push(`${id}: ${wrong.join()}`);
+    const orange = await page.$$eval('#complexity-plan .new-guard .guard', (guards) => guards
+      .map((guard) => getComputedStyle(guard).stroke));
+    newGuards.push(...orange.map((stroke) => `${id} ${stroke}`));
+    if (['one-more-key', 'guarded-approach'].includes(id)) {
+      lockLooks[id] = await page.$eval('#complexity-plan .plan-lock > path:not(.guard)',
+        (diamond) => `${getComputedStyle(diamond).fill} ${getComputedStyle(diamond).stroke}`);
+    }
     await page.locator('#complexity-plan').screenshot({ path: screenshotPath.replace(/\.png$/, `-complexity-${id}.png`) });
   }
   check('complexities: every graph draws all its nodes', !undrawn.length, undrawn.join('; '));
+  check('complexities: keys name the locks they open, and every guard lies under its marker',
+    !mislabelled.length, mislabelled.join('; '));
+  check('complexities: only the added guard of Guarded approach is orange',
+    newGuards.join() === 'guarded-approach rgb(217, 119, 6)', newGuards.join('; '));
+  check('complexities: the lock Guarded approach guards keeps the colour of an existing lock',
+    lockLooks['guarded-approach'] === lockLooks['one-more-key'], JSON.stringify(lockLooks));
   await page.click('#complexity-rows tr[data-id="disarm-key"]');
   await page.click('#complexity-links button');
   check('complexities: a link to an archetype opens it',

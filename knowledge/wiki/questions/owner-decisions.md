@@ -30,6 +30,18 @@ Decisions the project owner gave in conversation. Newest first. Each one
 resolves an item in [[wiki/questions/inconsistencies-sheet-doc-code|Inconsistencies]]
 or [[wiki/questions/scope-and-open-questions|Scope and open questions]].
 
+## 2026-12-27
+
+### A shortcut can share its key with a later lock
+
+Proposed as *Same-key shortcut*: a new shortcut to a lock further in opens with that lock's key. It is kept apart from
+*Borrowed key*, where the key is already holding a shortcut open and a new lock wants it.
+
+### Moving the goal is Key locked away
+
+The goal is a special, more restricted key, so it has no complexity of its own: *Goal moved deeper* is dropped and
+P7a, P12a and P12b count under *Key locked away*.
+
 ## 2026-12-26
 
 ### A secret passage says from which side it is secret

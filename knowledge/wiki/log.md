@@ -15,6 +15,10 @@ Newest completed operations appear first.
 
 Navigation: [[index|Wiki index]] · [[overview|Vault overview]] · [[hot|Recent context]]
 
+## [2026-12-27] save | AND gate archetype plan
+
+- New page [[wiki/concepts/and-gate-archetype-plan|AND gate archetype plan]]: proposals only, owner decisions pending.
+
 ## [2026-12-26] save | Proposed: spent key, skipping and intent
 
 - [[wiki/concepts/lock-complexities|Lock complexities]] gained a section of proposals, none built.

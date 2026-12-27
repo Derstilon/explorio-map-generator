@@ -56,6 +56,7 @@ See [[hot|Recent context]] and [[log|Operation history]] for completed work.
 - [[wiki/concepts/key-dimensions|Key dimensions]]
 - [[wiki/concepts/lock-and-key-abstraction|Lock and key abstraction]]
 - [[wiki/concepts/lock-complexities|Lock complexities]]
+- [[wiki/concepts/and-gate-archetype-plan|AND gate archetype plan]]: proposals for the 14 AND cells without a production (issue #33).
 - [[wiki/concepts/lock-dimensions|Lock dimensions]]
 - [[wiki/concepts/lock-logic-gates|Lock logic gates]]
 - [[wiki/concepts/meta-progression-and-unlocks|Meta progression and unlocks]]

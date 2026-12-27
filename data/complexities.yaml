@@ -26,7 +26,8 @@
   group: enclose
   status: implemented
   play_pattern: A new lock opens the way to an area that was not there before.
-  productions: [P1a, P2a, P3a, P4, P5, P6, P7ao, P7b, P7c]
+  productions: [P1a, P2a, P3a, P4, P5, P6, P7ao, P7b, P7c, P13, P14, P15, P16, P17, P18, P19, P20, P21, P22, P23, P24,
+                P25, P26, P19t, P20t, P22t, P24t, P25t, P26t]
   archetypes: [new-area]
   candidates: [pull-a-pin, break-a-seal, jam-the-mechanism]
 - id: lock-moved-deeper
@@ -36,7 +37,8 @@
   play_pattern: An existing closed lock is reached only through a new one.
   only_for: 'closed locks that are not anchored, guarded or NOR (a trap-only lock is retried from its own area)'
   productions: [P1b, P2b, P3b]
-  archetypes: [locked-chest, gate-lock, pick-your-poison, sequence-lock, tool-assist, gambit-puzzle, side-lock]
+  archetypes: [locked-chest, gate-lock, pick-your-poison, sequence-lock, tool-assist, gambit-puzzle, side-lock,
+               advanced-puzzle, legendary-quest, broken-cycle, parkour, recharge-lock, timed-offering]
 - id: key-locked-away
   name: Key locked away
   group: enclose
@@ -44,8 +46,10 @@
   play_pattern: An existing key is reached only through a new lock.
   only_for: 'keys that are not trap, anchored or guarded'
   productions: [P1c, P2c, P3c]
-  archetypes: [locked-chest, gate-lock, pick-your-poison, ambush-at-the-gate, sequence-lock, tool-assist,
-               gambit-puzzle, death-trap, side-lock, goal-key]
+  archetypes: [locked-chest, gate-lock, pick-your-poison, ambush-at-the-gate, sequence-lock, tool-assist, gambit-puzzle,
+               death-trap, side-lock, goal-key, advanced-puzzle, borrowed-support, legendary-quest,
+               fragile-balance, broken-cycle, maintained-passage, parkour, juggling-act, toll-path,
+               recharge-lock, ebbing-passage, timed-offering, race-the-fuel]
 - id: trapped-container
   name: Trapped container
   group: enclose
@@ -79,7 +83,7 @@
   play_pattern: An existing lock asks for one more key.
   only_for: 'closed AND locks with fewer than 3 inputs that cannot be failed and are not trapped'
   productions: [P8]
-  archetypes: [locked-chest]
+  archetypes: [locked-chest, advanced-puzzle, broken-cycle, recharge-lock]
 - id: added-clue
   name: Added clue
   group: extend
@@ -87,15 +91,16 @@
   play_pattern: A lock comes with a hint that does not act on it.
   only_for: 'locks with something to find out; added later only to a lock that is not OR and not a closed AND'
   productions: [P8, P1m, P3a, P3b, P3c, P3d, P7c, P12b]
-  archetypes: [locked-chest, pick-your-poison, ambush-at-the-gate, death-trap, cipher]
+  archetypes: [locked-chest, pick-your-poison, ambush-at-the-gate, death-trap, cipher, borrowed-support, maintained-passage,
+               toll-path, ebbing-passage]
 - id: guarded-key
   name: Guarded key
   group: extend
   status: implemented
   play_pattern: Getting a key is dangerous.
-  only_for: 'consumable keys of Pick your poison and Ambush, and the key on the long way from a fail area'
-  productions: [P3a, P3b, P3c, P3d, P4, P4d, P7a, P12b]
-  archetypes: [pick-your-poison, ambush-at-the-gate, side-lock]
+  only_for: 'consumable keys of Pick your poison and Ambush, the inputs of Burning bridges, and the key on the long way from a fail area or beside a shortcut'
+  productions: [P3a, P3b, P3c, P3d, P4, P4d, P7a, P12b, P14, P18, P21, P22, P22t, P24, P24t]
+  archetypes: [pick-your-poison, ambush-at-the-gate, burning-bridges, side-lock]
   notes:
   - Keys of any other archetype could be guarded too.
   candidates: [guarded-hoard]
@@ -106,7 +111,7 @@
   play_pattern: A hidden way found behind a lock leads around it.
   only_for: 'failable closed locks with a failable area behind that has no passage or side lock yet'
   productions: [P9]
-  archetypes: [sequence-lock, tool-assist, gambit-puzzle, cipher]
+  archetypes: [sequence-lock, tool-assist, gambit-puzzle, parkour, legendary-quest, timed-offering]
 - id: passage-instead-of-far-side-tool
   name: Passage instead of the far-side tool
   group: extend
@@ -190,6 +195,6 @@
   status: implemented
   play_pattern: A danger is put around an existing lock, which then stays where it is.
   only_for: 'closed locks fixed in place, such as a door, a chest or a mechanism'
-  productions: [P7a, P12b]
-  archetypes: [side-lock]
+  productions: [P7a, P12b, P21]
+  archetypes: [side-lock, toll-path]
   candidates: [alarm, sentry-watch, minefield]

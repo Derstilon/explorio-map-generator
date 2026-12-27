@@ -12,11 +12,14 @@ Edge mode `access`: the source makes the target reachable (a physical
 connection). Edge mode `unlocks`: the key opens the lock (logic only).
 Edge mode `returns`: a one-way way back out of an area behind a lock, to the area before the lock or from a success
 area to the fail area beside it. Edge mode `secret`: a secret passage, present in both directions, found from the area in `found_from`.
-`returns` and `secret` edges carry `permanent`: true where the lock they lead around is temporary. The two may look alike
+`returns` and `secret` edges carry `permanent`: true where the lock they lead around is stable. The two may look alike
 in the game; a one-way way back is used once (its entrance opens, crumbles and shuts).
-A lock with `bypass`: true is a second way past something, the long way from a fail area (`costly`: true) or a secret
-way in; it has no archetype. A key with `disarms`: true makes a trap harmless for good: it has an `unlocks`
+A lock with `bypass`: true is a second way past something, the long way from a fail area (`costly`: true), a secret
+way in or, with `long_way`: true, the longer way beside a shortcut; it has no archetype. A key with `disarms`: true makes a trap harmless for good: it has an `unlocks`
 edge to the trap's lock, but it is not an input of its gate and does not open it.
+A lock with `timed`: true works against a clock, so it and its inputs are `anchored`: the inputs stay in its area, with no
+other lock between. The `access` edge from a lock into the area of its failed outcome carries `negated`: true: the two
+doors of a branching lock have opposite states. Every area behind such a lock has a way back (`returns`) to the area before it.
 Keys with `secret`: true are hidden. A lock or a key with `anchored`: true is never moved by a later production.
 A key or a lock with `guarded`: true has a danger around getting to it. A lock with `trapped`: true
 (a mimic, an alarm chest) sets off the trigger inside it when opened; the area inside it carries `bait`: true.
@@ -36,7 +39,7 @@ from main import ARCHETYPES, PRODUCTIONS, generate
 
 SCHEMA = 'explorio.story-graph.v1'
 HIDDEN_ATTRIBUTES = {'image', 'label'}
-EDGE_ATTRIBUTES = ('mode', 'permanent', 'found_from')
+EDGE_ATTRIBUTES = ('mode', 'permanent', 'found_from', 'negated')
 
 
 def plain(value):

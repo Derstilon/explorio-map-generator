@@ -2,7 +2,7 @@
 
 Which productions create an archetype is found by running them on the seed graph, not read from the data file's
 `productions` field. Each archetype also carries the complexities (complexities.py) it is applied as and can
-receive. Secret passages, bypass locks and clues are additions to an archetype, not part of what it is, so
+receive. Secret passages, secret locks and clues are additions to an archetype, not part of what it is, so
 its core graph leaves them out. A one-way way back stays: without it the player could be locked in.
 """
 from functools import lru_cache
@@ -35,7 +35,12 @@ def without_seed_nodes(G: nx.DiGraph) -> nx.DiGraph:
 
 
 def bypass_locks(G: nx.DiGraph) -> set:
+    """Every bypass lock: a secret lock (an addition) or the longer way beside a shortcut (part of its archetype)."""
     return {node for node, data in G.nodes(data=True) if data.get('bypass')}
+
+
+def secret_locks(G: nx.DiGraph) -> set:
+    return {node for node in bypass_locks(G) if not G.nodes[node].get('long_way')}
 
 
 def main_lock(G: nx.DiGraph) -> str:
@@ -50,7 +55,7 @@ def core_graph(G: nx.DiGraph) -> tuple:
     core = G.copy()
     passages = [(u, v) for u, v, mode in G.edges(data='mode') if mode == 'secret']
     clues = {node for node, data in G.nodes(data=True) if data.get('key_type') == KeyType.CLUE}
-    bypasses = bypass_locks(G)
+    bypasses = secret_locks(G)
     removed = clues | bypasses | {key for lock in bypasses for key in G.nodes[lock]['keys']}
     core.remove_edges_from(passages)
     core.remove_nodes_from(removed)

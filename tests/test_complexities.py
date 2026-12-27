@@ -15,7 +15,7 @@ CATALOGUE = archetypes.load()
 COMPLEXITIES = complexities.load(CATALOGUE, PRODUCTIONS)
 IMPLEMENTED = {id: entry for id, entry in COMPLEXITIES.items() if entry.status == 'implemented'}
 # enough for every production to meet everything it can be done to
-SEEDS, STEPS = range(300), 25
+SEEDS, STEPS = range(1000), 25
 
 
 def areas_of(G, node):
@@ -42,6 +42,8 @@ def effects(before, G):
     found = []
 
     for lock in new_locks:
+        if G.nodes[lock].get('long_way'):
+            continue  # the longer way beside a shortcut belongs to the new archetype
         if G.nodes[lock].get('guarded'):
             found.append(('guarded-approach', target(G, lock)))
         if G.nodes[lock].get('bypass'):
@@ -129,6 +131,10 @@ def observed():
             patch.setitem(PRODUCTIONS, name, watched(production))
         for seed in SEEDS:
             generate(seed, STEPS, environment_biomes=False, encounter_biomes=False)
+        # a secret lock is moved deeper only after a passage became one: a chain too rare to meet by chance
+        heavy = {name: 1 for name in PRODUCTIONS} | {'P6': 4, 'P9': 4, 'P10': 8, 'P1b': 4}
+        for seed in range(300):
+            generate(seed, STEPS, weights=heavy, environment_biomes=False, encounter_biomes=False)
     return done, created, moved_guarded
 
 

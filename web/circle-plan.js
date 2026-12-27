@@ -28,13 +28,14 @@ function planLayout({ nodes, edges }) {
     .map((edge) => nodes.find((node) => node.id === edge.target));
   const front = nodes.find((node) => node.type === 'access' && reaches(node.id).includes(lock));
 
+  // `turn` moves the keys of the small inner circle away from the lock, clear of the rim of the circle around it.
   // Everything else on a circle alternates between its two sides, evenly spread between the lock and the area marker.
-  function circle(area, centre, radius, firstSide, markerInMiddle = false) {
+  function circle(area, centre, radius, firstSide, markerInMiddle = false, turn = 0) {
     const items = reaches(area.id).filter((node) => node.type !== 'lock');
     const toLock = Math.atan2(-centre.y, -centre.x);
     const keys = items.map((node, index) => {
       const onSide = Math.ceil((items.length - (index % 2)) / 2);
-      const angle = toLock + (index % 2 ? -firstSide : firstSide) * ((Math.floor(index / 2) + 1) / (onSide + 1)) * Math.PI;
+      const angle = toLock + (index % 2 ? -firstSide : firstSide) * ((Math.floor(index / 2) + 1) / (onSide + 1) + turn) * Math.PI;
       return { node, angle, ...along(centre, angle, radius) };
     });
     const marker = markerInMiddle && !items.length ? centre : along(centre, toLock + Math.PI, radius);
@@ -52,7 +53,7 @@ function planLayout({ nodes, edges }) {
   return {
     lock,
     front: circle(front, { x: -PLAN.front, y: 0 }, PLAN.front, -1),
-    behind: behind.map((area) => circle(area, { x: radius(area), y: 0 }, radius(area), 1, behind.length === 1 || area === inner)),
+    behind: behind.map((area) => circle(area, { x: radius(area), y: 0 }, radius(area), 1, behind.length === 1 || area === inner, area === inner ? 0.2 : 0)),
   };
 }
 
@@ -139,7 +140,7 @@ const PASSAGE_NAMES = { returns: 'one-way back', secret: 'secret passage', bypas
 // A way back, a secret passage or a bypass lock: a curve under the circles, from marker to marker. It leaves and enters a marker on
 // the circle away from that circle, so the arrowhead points at the marker and stays clear of the line. `depth` is how far
 // down it is pulled.
-function passage({ mode, id, added, guarded, new_end: newEnd, on_line: onLine }, from, to, depth, crowded, prefix) {
+function passage({ mode, id, added, guarded, long_way: longWay, new_end: newEnd, on_line: onLine }, from, to, depth, crowded, prefix) {
   // A marker in the middle of its circle has no inner side: a curve leaves it straight down, or, where several end
   // there, towards its other end.
   const attach = ({ area, marker, centre }, other) => {
@@ -160,7 +161,7 @@ function passage({ mode, id, added, guarded, new_end: newEnd, on_line: onLine },
     d: `M${points[0]} C${points[1]} ${points[2]} ${points[3]}`, 'marker-end': `url(#${prefix}-${endHead})`,
     ...(mode === 'returns' ? {} : { 'marker-start': `url(#${prefix}-${startHead})` }),
   });
-  group.append(path, ...(onLine ? [] : [svgElement('text', { 'text-anchor': 'middle', class: 'minor' }, `${guarded ? 'guarded ' : ''}${PASSAGE_NAMES[mode]}`)]));
+  group.append(path, ...(onLine ? [] : [svgElement('text', { 'text-anchor': 'middle', class: 'minor' }, `${guarded ? 'guarded ' : ''}${longWay ? 'longer way' : PASSAGE_NAMES[mode]}`)]));
   return group;
 }
 
@@ -223,7 +224,7 @@ function drawCirclePlan(svg, graph, { lockLabels, keyLabels, prefix = 'plan' }) 
   const span = (edge) => Math.abs(byArea[edge.source].marker.x - byArea[edge.target].marker.x);
   const into = (lock, from) => graph.edges.find((edge) => edge.mode === 'access' && (from ? edge.source : edge.target) === lock);
   const bypasses = graph.nodes.filter((node) => node.bypass)
-    .map(({ id, added, guarded, on_line, label }) => ({ mode: 'bypass', id, added, guarded, on_line, label, source: into(id, false).source, target: into(id, true).target }));
+    .map(({ id, added, guarded, on_line, label, long_way }) => ({ mode: 'bypass', id, added, guarded, on_line, label, long_way, source: into(id, false).source, target: into(id, true).target }));
   const passages = [...graph.edges.filter((edge) => edge.mode === 'returns' || (edge.mode === 'secret' && edge.source < edge.target)),
     ...bypasses].sort((a, b) => span(a) - span(b));
   const ends = passages.flatMap((edge) => [edge.source, edge.target]);

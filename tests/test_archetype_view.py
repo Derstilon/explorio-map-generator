@@ -75,7 +75,8 @@ def test_used_archetypes_are_the_ones_generated_graphs_contain(listed):
 
 
 def test_archetypes_are_grouped_by_the_number_of_areas(drawn):
-    two = {'sequence-lock', 'gambit-puzzle', 'death-trap', 'quick-choice', 'cipher'}
+    two = {'sequence-lock', 'gambit-puzzle', 'death-trap', 'quick-choice', 'cipher',
+           'burning-bridges', 'fragile-balance', 'juggling-act', 'legendary-quest', 'parkour', 'race-the-fuel', 'timed-offering'}
     assert {id: archetype['shape'] for id, archetype in drawn.items()} == {
         id: 'two-areas' if id in two else 'one-area' for id in drawn}
 
@@ -88,32 +89,40 @@ def test_an_archetype_lists_every_different_graph_core_first(drawn):
         'gate-lock': [(['P2a', 'P2c'], None, [], 'one-area')],
         'pick-your-poison': [(['P3a', 'P3c'], None, ['clue'], 'one-area'), (['P3a', 'P3c'], None, [], 'one-area')],
         'ambush-at-the-gate': [(['P4'], None, [], 'one-area'), (['P4'], 'P8', [], 'one-area')],
-        'tripwire-trap': [(['P5'], None, [], 'one-area-returns'),
-                          (['P5'], 'P8', [], 'one-area-returns')],
-        'tool-assist': [(['P6'], None, [], 'one-area'), (['P6'], 'P9', [], 'one-area-secret'),
-                        (['P6'], 'P9c', [], 'one-area-secret')],
-        'sequence-lock': [(['P7a'], None, ['bypass'], 'two-areas'), (['P7a'], None, [], 'two-areas-bypass'),
-                          (['P7ao'], None, [], 'two-areas-returns'), (['P7a'], 'P9', [], 'two-areas-bypass-secret'),
-                          (['P7ao'], 'P9', [], 'two-areas-returns-secret'),
-                          (['P7ao'], 'P9b', [], 'two-areas-returns-secret')],
-        'gambit-puzzle': [(['P7b'], None, [], 'two-areas'), (['P7b'], 'P9', [], 'two-areas-secret')],
-        'death-trap': [(['P7c'], None, ['clue'], 'two-areas-returns'),
-                       (['P7c'], None, [], 'two-areas-returns'),
-                       (['P7c'], 'P8', [], 'two-areas-returns'), (['P7c'], 'P9b', [], 'two-areas-secret'),
-                       (['P7c'], 'P11', [], 'two-areas-returns')],
+        'tripwire-trap': [(['P5'], None, [], 'one-area-returns'), (['P5'], 'P8', [], 'one-area-returns')],
+        'tool-assist': [(['P6'], None, [], 'one-area'), (['P6'], 'P9', [], 'one-area-secret'), (['P6'], 'P9c', [], 'one-area-secret')],
+        'sequence-lock': [(['P7a'], None, ['bypass'], 'two-areas-returns'), (['P7a'], None, [], 'two-areas-bypass-returns'), (['P7ao'], None, [], 'two-areas-returns'), (['P7a'], 'P9b', [], 'two-areas-bypass-returns-secret'), (['P7ao'], 'P9b', [], 'two-areas-returns-secret')],
+        'gambit-puzzle': [(['P7b'], None, [], 'two-areas-returns')],
+        'death-trap': [(['P7c'], None, ['clue'], 'two-areas-returns'), (['P7c'], None, [], 'two-areas-returns'), (['P7c'], 'P8', [], 'two-areas-returns'), (['P7c'], 'P9b', [], 'two-areas-returns-secret'), (['P7c'], 'P11', [], 'two-areas-returns')],
         'quick-choice': [(['P12a'], None, [], 'two-areas-returns'), (['P12a'], 'P9b', [], 'two-areas-returns-secret')],
-        'cipher': [(['P12b'], None, ['bypass', 'clue'], 'two-areas'), (['P12b'], None, [], 'two-areas-bypass'),
-                   (['P12b'], 'P9', [], 'two-areas-bypass-secret')],
+        'cipher': [(['P12b'], None, ['bypass', 'clue'], 'two-areas-returns'), (['P12b'], None, [], 'two-areas-bypass-returns'), (['P12b'], 'P9b', [], 'two-areas-bypass-returns-secret')],
+        'advanced-puzzle': [(['P13'], None, [], 'one-area'), (['P13'], 'P8', [], 'one-area')],
+        'borrowed-support': [(['P14'], None, [], 'one-area-bypass'), (['P14'], 'P8', [], 'one-area-bypass')],
+        'legendary-quest': [(['P15'], None, [], 'two-areas-returns'), (['P15'], 'P9b', [], 'two-areas-returns-secret')],
+        'fragile-balance': [(['P16'], None, [], 'two-areas-returns'), (['P16'], 'P9b', [], 'two-areas-returns-secret')],
+        'broken-cycle': [(['P17'], None, [], 'one-area-returns'), (['P17'], 'P8', [], 'one-area-returns')],
+        'maintained-passage': [(['P18'], None, [], 'one-area-bypass-returns'), (['P18'], 'P8', [], 'one-area-bypass-returns')],
+        'parkour': [(['P19'], None, [], 'two-areas-returns'), (['P19t'], None, [], 'two-areas-returns'), (['P19'], 'P9b', [], 'two-areas-returns-secret'), (['P19t'], 'P9b', [], 'two-areas-returns-secret')],
+        'juggling-act': [(['P20'], None, [], 'two-areas-returns'), (['P20t'], None, [], 'two-areas-returns'), (['P20'], 'P9b', [], 'two-areas-returns-secret'), (['P20t'], 'P9b', [], 'two-areas-returns-secret')],
+        'toll-path': [(['P21'], None, [], 'one-area-bypass'), (['P21'], 'P8', [], 'one-area-bypass')],
+        'burning-bridges': [(['P22'], None, [], 'two-areas-returns'), (['P22t'], None, [], 'two-areas-returns'), (['P22'], 'P9b', [], 'two-areas-returns-secret'), (['P22t'], 'P9b', [], 'two-areas-returns-secret')],
+        'recharge-lock': [(['P23'], None, [], 'one-area-returns'), (['P23'], 'P8', [], 'one-area-returns')],
+        'ebbing-passage': [(['P24'], None, [], 'one-area-bypass-returns'), (['P24t'], None, [], 'one-area-bypass-returns'), (['P24'], 'P8', [], 'one-area-bypass-returns'), (['P24t'], 'P8', [], 'one-area-bypass-returns')],
+        'timed-offering': [(['P25'], None, [], 'two-areas-returns'), (['P25t'], None, [], 'two-areas-returns'), (['P25'], 'P9b', [], 'two-areas-returns-secret'), (['P25t'], 'P9b', [], 'two-areas-returns-secret')],
+        'race-the-fuel': [(['P26'], None, [], 'two-areas-returns'), (['P26t'], None, [], 'two-areas-returns'), (['P26'], 'P9b', [], 'two-areas-returns-secret'), (['P26t'], 'P9b', [], 'two-areas-returns-secret')],
     }
 
 
 def test_a_core_graph_has_no_additions_but_keeps_a_way_back(drawn):
+    two = {id for id, archetype in drawn.items() if archetype['shape'] == 'two-areas'}
     for id, archetype in drawn.items():
         core = archetype['graphs'][0]['graph']
-        ways_back = {'returns'} if id in ('tripwire-trap', 'death-trap', 'quick-choice') else set()
-        # sequence-lock's first core graph is the objective one, which has no way back
+        # every area behind a branching lock leads back; so do the one-area cells that shut again behind the player
+        ways_back = {'returns'} if id in two | {'tripwire-trap', 'broken-cycle', 'ebbing-passage', 'maintained-passage', 'recharge-lock'} else set()
         assert {edge['mode'] for edge in core['edges']} == {'access', 'unlocks'} | ways_back, id
-        assert not any(node.get('key_type') == 'CLUE' or node.get('bypass') or node.get('secret') for node in core['nodes']), id
+        # the longer way beside a shortcut belongs to the archetype; a secret lock does not
+        assert not any(node.get('key_type') == 'CLUE' or (node.get('bypass') and not node.get('long_way')) or node.get('secret')
+                       for node in core['nodes']), id
         assert all(node['lock'] in {lock['id'] for lock in core['nodes'] if lock['type'] == 'lock'}
                    for node in core['nodes'] if node['type'] == 'key'), id
 

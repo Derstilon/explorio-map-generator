@@ -167,7 +167,7 @@ async function download(page, buttonId) {
 
   // 6b. All productions: varied archetypes and the returns and secret edges, on the canvas and in the SVG.
   await page.goto('about:blank');
-  await page.goto(`${baseUrl}#seed=1&steps=30`);
+  await page.goto(`${baseUrl}#seed=2&steps=30`);
   await waitForFrames(page, 33);
   const mixed = await page.evaluate(() => ({
     archetypes: new Set(cy.nodes('[type="lock"]').map((node) => node.data('archetype')).filter(Boolean)).size,
@@ -286,9 +286,9 @@ async function download(page, buttonId) {
   const shapes = await groups();
   check('archetypes: the list is grouped by graph shape',
     shapes.map(([title, count]) => `${title.split(' · ')[0]}/${count}`).join()
-      === 'Two areas 5/5,One area 6/6,No graph yet 85/85', JSON.stringify(shapes.map(([title]) => title)));
+      === 'Two areas 12/12,One area 13/13,No graph yet 71/71', JSON.stringify(shapes.map(([title]) => title)));
   await page.click('#filters button[data-value="two-areas"]');
-  check('archetypes: a shape can be filtered', (await rows()).map((row) => row[0]).sort().join() === 'Cipher,Death Trap,Gambit puzzle,Quick Choice,Sequence Lock');
+  check('archetypes: a shape can be filtered', (await rows()).map((row) => row[0]).sort().join() === 'Burning bridges,Cipher,Death Trap,Fragile Balance,Gambit puzzle,Juggling Act,Legendary Quest,Parkour,Quick Choice,Race the Fuel,Sequence Lock,Timed Offering');
   await page.click('#filters button[data-value="two-areas"]');
   await page.check('#hide-unused');
   check('archetypes: unused combinations can be hidden',
@@ -301,7 +301,8 @@ async function download(page, buttonId) {
   const columnOrders = {
     gate: ['AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR'], key_usage: ['Reusable', 'Consumable'], open_mode: ['Bistable', 'Stable'],
     access: ['Req/Opt', 'Failable'], base_state: ['Closed', 'Open'], status: ['named', 'proposed'],
-    production: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7a', 'P7b', 'P7c', 'P12a', 'P12b', 'unused'],
+    production: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7a', 'P7b', 'P7c', 'P12a', 'P12b',
+                'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'unused'],
   };
   const wrongColumns = [];
   for (const [index, [column, order]] of Object.entries(columnOrders).entries()) {
@@ -423,7 +424,7 @@ async function download(page, buttonId) {
     }).join();
   }, id);
   check('archetypes: the secret lock has an arrowhead at both ends, the way back only at the first area',
-    (await passages('sequence-lock')) === 'bypass true true A2' && (await passages('tripwire-trap')) === 'returns false true A0',
+    (await passages('sequence-lock')) === 'bypass true true A2,returns false true A0,returns false true A0' && (await passages('tripwire-trap')) === 'returns false true A0',
     `${await passages('sequence-lock')}; ${await passages('tripwire-trap')}`);
   await page.evaluate(() => select('sequence-lock'));
   check('archetypes: the detail says which production creates it',
@@ -461,7 +462,7 @@ async function download(page, buttonId) {
   await page.reload();
   await page.waitForSelector('#rows tr[data-id]');
   check('archetypes: the URL restores filters, hidden unused ones, grouping and sorting',
-    (await rowNames()) === 'Tool assist,Quick Choice,Gate Lock,Death Trap,Ambush at the Gate' && (await groups()).length === 0
+    (await rowNames()) === 'Tool assist,Timed Offering,Recharge Lock,Race the Fuel,Quick Choice,Parkour,Maintained Passage,Juggling Act,Gate Lock,Ebbing Passage,Death Trap,Broken Cycle,Ambush at the Gate' && (await groups()).length === 0
     && (await page.isChecked('#hide-unused')) && !(await page.isChecked('#group')), await rowNames());
   const plans = [];
   for (const [archetype, index] of generated.flatMap((entry) => entry.graphs.map((_, i) => [entry, i]))) {
@@ -520,7 +521,7 @@ async function download(page, buttonId) {
   }
   const badPlans = plans.filter(Boolean);
   check('archetypes: every plan draws all nodes, circles touch at the lock, passages and labels stay clear of each other',
-    plans.length === 30 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
+    plans.length === 68 && !badPlans.length, badPlans.slice(0, 3).join(' | '));
   const shown = () => page.evaluate(() => [$('carousel').hidden ? 'no carousel' : $('graph-position').textContent,
     $('graph-caption').textContent, $('detail-shape').textContent].join(' | '));
   await page.evaluate(() => select('gate-lock'));
@@ -533,10 +534,10 @@ async function download(page, buttonId) {
   await page.click('#graph-next');
   turns.push(await shown());
   check('archetypes: the carousel starts at the core graph, turns both ways and wraps around', turns.join('\n') === [
-    'Graph 1 of 6 | The core of what P7a builds from area A0, without the secret lock. The secret lock is there because'
-      + ' the goal lies behind the lock: who fails takes the long way. | Two areas',
-    'Graph 6 of 6 | Built by P7ao, starting from area A0; then P9b replaces the one-way back with a secret passage (rare). | Two areas, one-way back and secret passage',
-    'Graph 2 of 6 | Built by P7a, starting from area A0. | Two areas, secret lock',
+    'Graph 1 of 5 | The core of what P7a builds from area A0, without the secret lock. The secret lock is there because'
+      + ' the goal lies behind the lock: who fails takes the long way. | Two areas, one-way back',
+    'Graph 5 of 5 | Built by P7ao, starting from area A0; then P9b replaces the one-way back with a secret passage (rare). | Two areas, one-way back and secret passage',
+    'Graph 2 of 5 | Built by P7a, starting from area A0. | Two areas, secret lock and one-way back',
   ].join('\n'), turns.join(' // '));
   await page.evaluate(() => select('death-trap'));
   await page.click('#graph-next');
@@ -546,9 +547,22 @@ async function download(page, buttonId) {
     return [[...key.querySelectorAll('tspan')].map((line) => line.textContent).join(' '), fill, stroke, strokeWidth, radii].join('/');
   }).sort());
   check('archetypes: a trap key has a red outline and tag, a clue a hole, both in the size of any key', keyLooks.join() === [
-    'K1 reusable, trap/rgb(209, 31, 26)/rgb(246, 245, 242)/2px/11+7',
+    'K1 reusable trap/rgb(209, 31, 26)/rgb(246, 245, 242)/2px/11+7',
     'K2 clue/rgb(60, 138, 54)/rgb(246, 245, 242)/2px/11+4',
   ].join(), keyLooks.join());
+  // the timed twin is the second graph of Timed Offering: its lock says so, the plain one does not
+  const lockTexts = await page.evaluate(() => {
+    select('timed-offering');
+    const texts = [];
+    for (let index = 0; index < 2; index += 1) {
+      view.graph = index;
+      renderPlan(view.archetypes.find((archetype) => archetype.id === 'timed-offering'));
+      texts.push([...document.querySelectorAll('#plan .plan-lock tspan')].map((line) => line.textContent).join(' '));
+    }
+    return texts;
+  });
+  check('archetypes: a timed lock is labelled timed, a plain one is not',
+    !/timed/.test(lockTexts[0]) && /timed/.test(lockTexts[1]), lockTexts.join(' | '));
   await page.evaluate(() => select('tool-assist'));
   await page.click('#graph-next');
   await page.reload();
@@ -577,7 +591,7 @@ async function download(page, buttonId) {
   check('the generator link returns to the same graph', (await page.textContent('#status-seed')) === 'Seed 7');
   await page.click('#views a[data-view="archetypes"]');
   await page.waitForSelector('#rows tr[data-id]');
-  check('the archetypes link returns to the same list', (await rowNames()).startsWith('Tool assist,Quick Choice,Gate Lock'), await rowNames());
+  check('the archetypes link returns to the same list', (await rowNames()).startsWith('Tool assist,Timed Offering,Recharge Lock'), await rowNames());
 
   await page.goto(`${baseUrl}archetypes.html#id=locked-chest`);
   await page.waitForSelector('#detail-complexities button');

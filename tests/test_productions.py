@@ -1,5 +1,6 @@
 from random import Random
 
+import networkx as nx
 import pytest
 
 import archetypes
@@ -173,7 +174,7 @@ def test_a_passage_into_a_fail_area_is_rare():
     for seed in range(400):
         G = base_graph()
         assert PRODUCTIONS['P7a'].apply(G, Random(0))
-        applied += PRODUCTIONS['P9'].apply(G, Random(seed))
+        applied += PRODUCTIONS['P9b'].apply(G, Random(seed))
     assert 20 <= applied <= 60, 'about one in ten'
 
 
@@ -270,11 +271,11 @@ def test_multiple_area_locks_mark_each_outcome(name, outcomes):
     assert sorted(G.nodes[area]['outcome'] for area in areas) == outcomes
 
 
-def test_death_trap_has_a_way_back_from_its_fail_area():
+def test_death_trap_has_a_way_back_from_both_its_areas():
     G = base_graph()
     assert PRODUCTIONS['P7c'].apply(G, Random(0))
-    returns = [(G.nodes[u].get('outcome'), v) for u, v, mode in G.edges(data='mode') if mode == 'returns']
-    assert returns == [('fail', 'A0')]
+    returns = {(G.nodes[u].get('outcome'), v) for u, v, mode in G.edges(data='mode') if mode == 'returns'}
+    assert returns == {('fail', 'A0'), ('success', 'A0')}
     assert PRODUCTIONS['P9'].apply(G, Random(0), allow_rare=True) is False, 'the way back already lets the player out'
 
 
@@ -366,14 +367,14 @@ def test_objective_moves_the_goal_into_its_success_area_which_the_fail_area_lead
     assert 'archetype' not in G.nodes[bypass]
 
 
-def test_an_optional_sequence_lock_has_one_way_ways_back_and_no_way_from_fail_to_success():
+def test_an_optional_sequence_lock_has_one_way_backs_and_no_way_from_fail_to_success():
     G = base_graph()
     before = set(G.nodes)
     assert PRODUCTIONS['P7ao'].apply(G, Random(0))
     [lock], keys, areas = new_nodes(G, before)
     fail, success = (next(a for a in areas if G.nodes[a]['outcome'] == outcome) for outcome in ('fail', 'success'))
     returns = {(u, v) for u, v, mode in G.edges(data='mode') if mode == 'returns'}
-    assert returns == {(success, fail), (fail, 'A0')}
+    assert returns == {(success, 'A0'), (fail, 'A0')}
     assert {G.nodes[key]['access_mode'] for key in keys} == {AccessMode.OPTIONAL}
     assert G.nodes[success]['access_mode'] == AccessMode.FAILABLE
     assert access_children(G, fail) == []
@@ -537,7 +538,13 @@ def leads_out(G, area, other):
 
 
 def can_be_retried(G, lock):
-    return (all(G.nodes[key]['reusability'] == Reusability.REUSABLE for key in G.nodes[lock]['keys'])
+    """A stable lock whose inputs are never used up, or that has a refill for each input, and whose fail area leads out.
+    A bistable lock keeps what a failure did, so it is never retried."""
+    keys = [G.nodes[key] for key in G.nodes[lock]['keys']]
+    inputs = [key for key in keys if key['key_type'] != KeyType.SPARE]
+    refills = [key for key in keys if key['key_type'] == KeyType.SPARE and key['reusability'] == Reusability.CONSUMABLE]
+    return (G.nodes[lock]['open_mode'] == OpenMode.STABLE
+            and (all(key['reusability'] == Reusability.REUSABLE for key in inputs) or len(refills) >= len(inputs))
             and any(G.nodes[area].get('outcome') == 'fail' and any(leads_out(G, area, s) for s in G.successors(area))
                     for area in access_children(G, lock)))
 
@@ -749,12 +756,6 @@ def test_a_secret_way_in_needs_the_lock_it_skips_in_the_passages_area():
     assert PRODUCTIONS['P10'].apply(G, Random(0)) is False
 
 
-def test_no_secret_way_into_an_area_with_a_one_way_back():
-    G = base_graph()
-    assert PRODUCTIONS['P7ao'].apply(G, Random(0)) and PRODUCTIONS['P9'].apply(G, Random(0))
-    assert PRODUCTIONS['P10'].apply(G, Random(0)) is False, 'a player who failed could get in and drop back'
-
-
 def test_a_secret_way_in_replaces_a_passage_with_a_lock():
     G, behind = graph_with_passage()
     before = set(G.nodes)
@@ -777,3 +778,172 @@ def test_a_death_trap_is_disarmed_from_its_fail_area_once():
     assert PRODUCTIONS['P11'].apply(G, Random(0)) is False
     archetypes.tag_locks(CATALOGUE, G)
     assert G.nodes['L1']['archetype'] == 'death-trap'
+
+
+def generated(seed, steps=25, **weights):
+    return generate(seed, steps, weights={**{name: 1 for name in PRODUCTIONS}, **weights},
+                    environment_biomes=False, encounter_biomes=False)
+
+
+def access_graph(G):
+    return G.edge_subgraph([(u, v) for u, v, mode in G.edges(data='mode') if mode == 'access'])
+
+
+def main_locks(G):
+    return [node for node, data in G.nodes(data=True) if data['type'] == 'lock' and not data.get('bypass')]
+
+
+def test_every_area_behind_a_branching_lock_leads_back_and_one_door_is_negated():
+    branching = 0
+    for seed in range(60):
+        G = generated(seed)
+        for lock in main_locks(G):
+            behind = [area for area in access_children(G, lock) if G.nodes[area]['type'] == 'access']
+            if len(behind) < 2:
+                continue
+            branching += 1
+            # a lock moved behind another one leaves its way backs where they were: to an area the player has been in,
+            # from which the lock is still reached
+            ways = access_graph(G)
+            for area in behind:
+                backs = [target for target in G.successors(area)
+                         if G.edges[area, target]['mode'] != 'access' and G.nodes[target]['type'] == 'access']
+                assert any(nx.has_path(ways, target, lock) for target in backs), f'seed {seed}: {lock} strands a player'
+            assert sum(bool(G.edges[lock, area].get('negated')) for area in behind) == 1, f'seed {seed}: {lock}'
+            assert G.edges[lock, next(a for a in behind if G.nodes[a].get('outcome') == 'fail')].get('negated') \
+                if any(G.nodes[a].get('outcome') == 'fail' for a in behind) else True
+    assert branching > 50
+
+
+def test_a_timed_lock_keeps_its_inputs_in_its_own_area():
+    timed = 0
+    for seed in range(120):
+        G = generated(seed, 30)
+        for lock in main_locks(G):
+            if not G.nodes[lock].get('timed'):
+                continue
+            timed += 1
+            [area] = access_parent(G, lock)
+            assert G.nodes[lock]['anchored']
+            assert all(G.has_edge(behind, area) for behind in access_children(G, lock)), f'seed {seed}: {lock}'
+            for key in G.nodes[lock]['keys']:
+                # a refill lies behind the lock, in the area it leads to
+                places = [area] if G.nodes[key]['key_type'] == KeyType.PRIMARY else [area, *access_children(G, lock)]
+                assert G.nodes[key]['anchored'] and access_parent(G, key)[0] in places, f'seed {seed}: {key}'
+    assert timed > 20
+
+
+@pytest.mark.parametrize('name', ['P19', 'P20', 'P22', 'P24', 'P25', 'P26'])
+def test_only_the_twin_production_makes_a_timed_lock(name):
+    for variant, expected in ((name, False), (name + 't', True)):
+        G = base_graph()
+        assert PRODUCTIONS[variant].apply(G, Random(0))
+        [lock] = main_locks(G)[-1:]
+        assert bool(G.nodes[lock].get('timed')) is expected
+
+
+@pytest.mark.parametrize('name', ['P14', 'P18', 'P21', 'P24'])
+def test_a_shortcut_leaves_a_longer_way_to_the_same_area(name):
+    G = base_graph()
+    assert PRODUCTIONS[name].apply(G, Random(0))
+    [shortcut] = [lock for lock in main_locks(G) if lock != 'L0']
+    [behind] = access_children(G, shortcut)
+    [way] = [lock for lock in G.nodes if G.nodes[lock].get('long_way')]
+    assert G.nodes[way]['bypass'] and access_children(G, way) == [behind]
+    G.remove_node(shortcut)
+    assert behind in {node for node in G.nodes if G.nodes[node]['type'] == 'access'
+                      and any(G.edges[u, node]['mode'] == 'access' for u in G.predecessors(node))}
+    assert access_parent(G, way) == ['A0'], 'the longer way starts where the shortcut did'
+
+
+def spares(G, lock):
+    return [key for key in G.nodes[lock]['keys'] if G.nodes[key]['key_type'] == KeyType.SPARE]
+
+
+@pytest.mark.parametrize('name, place', [('P25', 'fail'), ('P26', 'area')])
+def test_a_stable_consumable_crossing_has_a_refill_for_every_input(name, place):
+    G = base_graph()
+    assert PRODUCTIONS[name].apply(G, Random(0))
+    [lock] = main_locks(G)[-1:]
+    [fail] = [area for area in access_children(G, lock) if G.nodes[area].get('outcome') == 'fail']
+    inputs = [key for key in G.nodes[lock]['keys'] if G.nodes[key]['key_type'] == KeyType.PRIMARY]
+    refills = spares(G, lock)
+    assert len(refills) == len(inputs) == 2
+    assert {access_parent(G, key)[0] for key in refills} == {fail if place == 'fail' else 'A0'}
+    assert all(G.nodes[key]['reusability'] == Reusability.CONSUMABLE for key in refills)
+    assert G.nodes[lock]['open_mode'] == OpenMode.STABLE
+
+
+def test_ebbing_passage_has_a_refill_on_the_far_side_for_every_input():
+    G = base_graph()
+    assert PRODUCTIONS['P24'].apply(G, Random(0))
+    [shortcut] = [lock for lock in main_locks(G) if lock != 'L0']
+    [behind] = access_children(G, shortcut)
+    assert {access_parent(G, key)[0] for key in spares(G, shortcut)} == {behind} and len(spares(G, shortcut)) == 2
+
+
+def test_recharge_lock_has_a_refill_behind_it_and_broken_cycle_has_none():
+    for name, count in (('P23', 2), ('P17', 0)):
+        G = base_graph()
+        assert PRODUCTIONS[name].apply(G, Random(0))
+        [lock] = main_locks(G)[-1:]
+        assert len(spares(G, lock)) == count
+
+
+def test_a_spare_is_no_input_of_the_gate():
+    G = base_graph()
+    assert PRODUCTIONS['P24'].apply(G, Random(0))
+    assert PRODUCTIONS['P8'].apply(G, Random(0)), 'two inputs and refills: the lock still takes one more'
+    G = base_graph()
+    assert PRODUCTIONS['P24t'].apply(G, Random(0))
+    before = set(G.nodes)
+    assert PRODUCTIONS['P8'].apply(G, Random(0))
+    _, [added], _ = new_nodes(G, before)
+    assert G.nodes[added]['anchored'], 'an input added to a timed lock stays at hand'
+
+
+@pytest.mark.parametrize('name, retried', [('P25', True), ('P26', True), ('P22', False), ('P15', False), ('P19', True),
+                                           ('P20', True)])
+def test_only_a_stable_crossing_with_enough_inputs_or_refills_can_be_retried(name, retried):
+    G = base_graph()
+    assert PRODUCTIONS[name].apply(G, Random(0))
+    [lock] = main_locks(G)[-1:]
+    assert can_be_retried(G, lock) is retried
+
+
+def test_a_longer_way_beside_a_shortcut_is_guarded_and_never_moved():
+    found = 0
+    heavy = {'P1b': 6, 'P1c': 6, 'P2b': 6, 'P2c': 6, 'P3b': 6, 'P3c': 6}
+    for seed in range(60):
+        G = generated(seed, 30, **heavy)
+        for way in [node for node, data in G.nodes(data=True) if data.get('long_way')]:
+            found += 1
+            assert G.nodes[way]['anchored'] and G.nodes[way]['guarded']
+            [behind] = access_children(G, way)
+            [shortcut] = [lock for lock in G.predecessors(behind)
+                          if G.nodes[lock]['type'] == 'lock' and not G.nodes[lock].get('bypass')]
+            assert access_parent(G, way) == access_parent(G, shortcut), f'seed {seed}: {way}'
+            near, far = sorted(G.nodes[way]['keys'], key=lambda key: access_parent(G, key)[0] == behind)
+            assert access_parent(G, near) == access_parent(G, way) and G.nodes[near]['guarded']
+            assert G.nodes[far]['anchored'] and access_parent(G, far) == [behind]
+    assert found > 20
+
+
+@pytest.mark.parametrize('name, inputs, access', [('P15', 2, AccessMode.FAILABLE), ('P16', 2, AccessMode.FAILABLE),
+                                                  ('P19', 2, AccessMode.OPTIONAL), ('P20', 3, AccessMode.OPTIONAL),
+                                                  ('P22', 2, AccessMode.FAILABLE), ('P25', 2, AccessMode.FAILABLE)])
+def test_a_crossing_has_optional_inputs_and_its_success_area_has_the_access_it_names(name, inputs, access):
+    G = base_graph()
+    assert PRODUCTIONS[name].apply(G, Random(0))
+    [lock] = main_locks(G)[-1:]
+    primary = [key for key in G.nodes[lock]['keys'] if G.nodes[key]['key_type'] == KeyType.PRIMARY and not G.nodes[key].get('trap')]
+    assert len(primary) == inputs and {G.nodes[key]['access_mode'] for key in primary} == {AccessMode.OPTIONAL}
+    [success] = [area for area in access_children(G, lock) if G.nodes[area].get('outcome') == 'success']
+    assert G.nodes[success]['access_mode'] == access
+
+
+def test_a_legendary_quest_has_a_fake_piece_among_its_inputs():
+    G = base_graph()
+    assert PRODUCTIONS['P15'].apply(G, Random(0))
+    [lock] = main_locks(G)[-1:]
+    assert sum(bool(G.nodes[key].get('trap')) for key in G.nodes[lock]['keys']) == 1

@@ -28,7 +28,8 @@ DIMENSIONS = {'key_usage': KEY_USAGES, 'gate': GATES, 'open_mode': OPEN_MODES, '
               'base_state': BASE_STATES}
 STATUSES = ('named', 'proposed', 'unusable')
 # Productions that create an archetype; meta productions 8 to 11 only change what exists.
-KNOWN_PRODUCTIONS = ('1', '2', '3', '4', '5', '6', '7a', '7b', '7c', '12a', '12b')
+KNOWN_PRODUCTIONS = ('1', '2', '3', '4', '5', '6', '7a', '7b', '7c', '12a', '12b',
+                     '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26')
 FIELDS = ('id', 'combination', 'name', 'status', 'play_pattern', 'unusable_reason', 'productions', 'sheet_lp',
           'examples', 'details', 'mechanics', 'gate_cases', 'differs_from', 'notes')
 GATE_CASES = ('none_active', 'one_active', 'some_active', 'all_active')

@@ -54,6 +54,17 @@ P1m puts a chest around a Tripwire's trigger: the chest is `trapped`, so opening
 nothing else) sets the trigger off. It always comes with a clue. The area inside the chest is `bait`: no production
 builds in it, so nothing the player needs is ever in there, and it may hold a trap key alone.
 
+A lock that opens two areas (a success and a fail one, or two choices) is a branch: its two doors have opposite states, so
+the edge into the fail area (the second choice, without one) is `negated`, and every area behind it has a one-way way back
+to the area in front of the lock (two_outcomes), so no part of the three is cut off.
+
+The AND cells of P13 to P26 (owner decisions 2026-12-27): an input is active while it is in place, so an open lock starts with
+every input in place. A shortcut (P14, P18, P21, P24) comes with a longer way to the same area: a `long_way` bypass lock,
+anchored, so the shortcut loses only the short way. Stable consumable crossings (P25, P26) hold a spare consumable in the fail
+area, and Ebbing passage one behind its lock, so the lock can be reset. The cells that work against a clock (P19, P20, P22, P24,
+P25, P26) also have a twin production `t` whose lock is `timed`: the lock and every input are `anchored`, so the inputs stay in
+its area with no other lock between, and no production separates them.
+
 Rare matches: a secret passage into a fail area is unusual, so P9 and P9b use such a match only with RARE_CHANCE.
 """
 from dataclasses import dataclass
@@ -222,11 +233,21 @@ def tool_assist(G, rng, match):
 
 
 def two_outcomes(G, area, lock, first: tuple, second: tuple) -> list:
-    """Open two areas behind one lock: each tuple is (outcome, access mode). Returns the new areas in that order."""
+    """Open two areas behind one lock: each tuple is (outcome, access mode). Returns the new areas in that order.
+
+    The two ways in are two doors whose states are opposite: the lock opens one exactly when it does not open the other.
+    The edge into the fail area (the second one, with no fail area) is `negated`. From a failed area there is no way on
+    to the success area, so each area has a way back to the area in front of the lock: the three areas are never
+    split into parts the player cannot walk between.
+    """
+    negated = next((index for index, (outcome, _) in enumerate((first, second)) if outcome == 'fail'), 1)
     areas = []
-    for outcome, access in (first, second):
+    for index, (outcome, access) in enumerate((first, second)):
         behind = Access.add_new_access(G, lock, access)
         G.nodes[behind]['outcome'] = outcome
+        if index == negated:
+            G.edges[lock, behind]['negated'] = True
+        add_return(G, behind, area)
         areas.append(behind)
     return areas
 
@@ -323,12 +344,9 @@ def sequence_lock(G, rng, match):
 
 
 def optional_sequence_lock(G, rng, match):
-    """Nothing the player needs lies behind it, so failing loses the success area. One-way ways back lead from the
-    success area to the fail area, and from there to the area before the lock."""
+    """Nothing the player needs lies behind it, so failing loses the success area."""
     area = match['area']
-    fail, success = add_sequence_lock(G, area, FAILABLE, OPTIONAL)
-    add_return(G, success, fail)
-    add_return(G, fail, area)
+    add_sequence_lock(G, area, FAILABLE, OPTIONAL)
 
 
 def add_choice_of_two(G, area, mode, usage) -> tuple:
@@ -348,8 +366,6 @@ def quick_choice(G, rng, match):
     area = match['area']
     fail, success = add_choice_of_two(G, area, OpenMode.STABLE, R)
     move(G, match['goal'], area, success)
-    add_return(G, fail, area)
-    add_return(G, success, area)  # the lock shuts again behind the player
 
 
 def cipher(G, rng, match):
@@ -376,9 +392,8 @@ def death_trap(G, rng, match):
     lock = add_lock(G, area, LogicGate.NOR, LockState.CLOSED, OpenMode.STABLE, FAILABLE)
     add_trap_key(G, R, lock, area, OPTIONAL)
     Key.add_new_key(G, R, CLUE, lock, area, OPTIONAL)
-    _, fail = two_outcomes(G, area, lock, ('success', OPTIONAL), ('fail', FAILABLE))
-    # failing forces the player in, so there has to be a way out to retry
-    add_return(G, fail, area)
+    # failing forces the player in: the way back out is what lets them retry
+    two_outcomes(G, area, lock, ('success', OPTIONAL), ('fail', FAILABLE))
 
 
 def primary_key(G, lock):
@@ -394,7 +409,9 @@ def complexity_increase(G, rng, match):
         return
     key_type = PRIMARY if data['logic_gate'] == LogicGate.AND and data['lock_state'] == LockState.CLOSED else CLUE
     usage = G.nodes[key]['reusability']
-    Key.add_new_key(G, usage, key_type, lock, match['area'], content_access(G, match['area'], lock))
+    added = Key.add_new_key(G, usage, key_type, lock, match['area'], content_access(G, match['area'], lock))
+    if data.get('timed'):  # an input of a timed lock stays at hand
+        G.nodes[added]['anchored'] = True
 
 
 def failure_decrease(G, rng, match):
@@ -497,6 +514,151 @@ def way_back_pattern() -> nx.DiGraph:
     return pattern
 
 
+def add_longer_way(G, area, behind):
+    """The way the shortcut saves the player: a second way from `area` to `behind`, through a lock with an ordinary key
+    on each side. It stays beside the shortcut, so losing the shortcut loses only the short way, and it is `guarded`:
+    the near key and the lock carry a danger, which is the price of not taking the shortcut."""
+    lock = add_bypass(G, area, behind, secret_side=None)
+    G.nodes[lock]['long_way'] = True
+    for node in (lock, *G.nodes[lock]['keys']):
+        G.nodes[node]['anchored'] = True
+    # the longer way has its price: getting its near key is dangerous, as on the long way from a fail area
+    [near] = G.nodes[lock]['keys'] & G.nodes[area]['keys']
+    G.nodes[near]['guarded'] = G.nodes[lock]['guarded'] = True
+
+
+def shortcut(G, match, mode, usages, behind_usage=None, behind_type=PRIMARY, returns=False):
+    """An open AND lock that leads to a shortcut: nothing the player needs lies behind it, and a longer way leads there
+    as well. Its inputs lie in front of it, and one more behind it when `behind_usage` is given, so the way can be set
+    up again from either side. Every input is in place at the start, so the lock starts open."""
+    area = match['area']
+    lock = add_lock(G, area, LogicGate.AND, LockState.OPEN, mode, OPTIONAL)
+    behind = Access.add_new_access(G, lock, OPTIONAL)
+    for usage in usages:
+        Key.add_new_key(G, usage, PRIMARY, lock, area, OPTIONAL)
+    if behind_usage:
+        Key.add_new_key(G, behind_usage, behind_type, lock, behind, OPTIONAL)
+    add_longer_way(G, area, behind)
+    if returns:
+        add_return(G, behind, area)
+    return lock
+
+
+def timed(build):
+    """The same production, but the lock is `timed`: it works against a clock, so its inputs have to be at hand. The lock
+    and its inputs are `anchored`, so no production moves them apart, or puts another lock between them."""
+    def build_timed(G, rng, match):
+        lock = build(G, rng, match)
+        G.nodes[lock]['timed'] = True
+        for node in (lock, *G.nodes[lock]['keys']):
+            G.nodes[node]['anchored'] = True
+    return build_timed
+
+
+def borrowed_support(G, rng, match):
+    """Reusable supports hold the shortcut up for good; what one is taken for elsewhere is lost with it."""
+    return shortcut(G, match, OpenMode.BISTABLE, (R, R))
+
+
+def toll_path(G, rng, match):
+    """Every payment is spent once, and the way stays open; refusing one closes the shortcut for good."""
+    lock = shortcut(G, match, OpenMode.BISTABLE, (C, C))
+    G.nodes[lock]['guarded'] = True  # the guard asking for the payments
+    return lock
+
+
+def maintained_passage(G, rng, match):
+    """The way is open while its reusable inputs stay in place, and open again once they are back; it shuts behind
+    whoever is on it, so the area behind leads back."""
+    return shortcut(G, match, OpenMode.STABLE, (R, R), returns=True)
+
+
+def ebbing_passage(G, rng, match):
+    """The way ebbs shut and is brought back by consumables; a refill lies on the far side."""
+    lock = shortcut(G, match, OpenMode.STABLE, (C, C), C, SPARE, returns=True)
+    [behind] = [node for node in G.successors(lock) if G.nodes[node]['type'] == 'access']
+    Key.add_new_key(G, C, SPARE, lock, behind, OPTIONAL)  # one refill for each input
+    return lock
+
+
+def closed_passage(G, match, mode, usage, shuts_again, refill=False):
+    """A closed AND lock with two inputs, in front of a new area."""
+    area = match['area']
+    access = G.nodes[area]['access_mode']
+    lock = add_lock(G, area, LogicGate.AND, LockState.CLOSED, mode, access)
+    behind = Access.add_new_access(G, lock, access)
+    for _ in range(2):
+        Key.add_new_key(G, usage, PRIMARY, lock, area, access)
+    if shuts_again:
+        add_return(G, behind, area)
+    if refill:
+        for _ in range(2):
+            Key.add_new_key(G, C, SPARE, lock, behind, access)
+    return lock
+
+
+def advanced_puzzle(G, rng, match):
+    return closed_passage(G, match, OpenMode.BISTABLE, R, shuts_again=False)
+
+
+def broken_cycle(G, rng, match):
+    return closed_passage(G, match, OpenMode.STABLE, R, shuts_again=True)
+
+
+def recharge_lock(G, rng, match):
+    return closed_passage(G, match, OpenMode.STABLE, C, shuts_again=True, refill=True)
+
+
+def crossing(G, match, state, mode, usage, *, fake=False, success_access=FAILABLE, refill=None, inputs=2, guarded=False):
+    """A failable AND lock with `inputs` inputs in front of a success and a fail area. Both lead back to the area before
+    the lock (see two_outcomes). `fake` adds a look-alike input that triggers the failure; `guarded` makes each input
+    dangerous to get. `refill` ('fail' or 'area') adds one spare consumable per input, in the fail area or as a depot
+    in the lock's own area: a spare makes up for a spent input and is no input of the gate, and it lets a failed
+    crossing be tried again. Where the lock is bistable, failing loses the success area, so it counts as content the
+    player can lose."""
+    area = match['area']
+    lock = add_lock(G, area, LogicGate.AND, state, mode, FAILABLE)
+    for _ in range(inputs):
+        key = Key.add_new_key(G, usage, PRIMARY, lock, area, OPTIONAL)
+        if guarded:
+            G.nodes[key]['guarded'] = True
+    if fake:
+        add_trap_key(G, usage, lock, area, OPTIONAL)
+    success, fail = two_outcomes(G, area, lock, ('success', success_access), ('fail', FAILABLE))
+    if refill:  # one refill for each input, in the fail area or, as a depot, in the lock's own area
+        for _ in range(inputs):
+            Key.add_new_key(G, C, SPARE, lock, fail if refill == 'fail' else area, FAILABLE if refill == 'fail' else OPTIONAL)
+    return lock
+
+
+def legendary_quest(G, rng, match):
+    return crossing(G, match, LockState.CLOSED, OpenMode.BISTABLE, R, fake=True)
+
+
+def fragile_balance(G, rng, match):
+    return crossing(G, match, LockState.OPEN, OpenMode.BISTABLE, R)
+
+
+def burning_bridges(G, rng, match):
+    return crossing(G, match, LockState.OPEN, OpenMode.BISTABLE, C, guarded=True)
+
+
+def parkour(G, rng, match):
+    return crossing(G, match, LockState.CLOSED, OpenMode.STABLE, R, success_access=OPTIONAL)
+
+
+def juggling_act(G, rng, match):
+    return crossing(G, match, LockState.OPEN, OpenMode.STABLE, R, success_access=OPTIONAL, inputs=3)
+
+
+def timed_offering(G, rng, match):
+    return crossing(G, match, LockState.CLOSED, OpenMode.STABLE, C, refill='fail')
+
+
+def race_the_fuel(G, rng, match):
+    return crossing(G, match, LockState.OPEN, OpenMode.STABLE, C, refill='area')
+
+
 @dataclass(frozen=True)
 class Production:
     name: str
@@ -566,8 +728,10 @@ def has_primary_key(G, match):
 
 
 def can_take_a_key(G, match):
-    """Fewer than 3 keys, not counting one that disarms the lock: that one is no input of its gate."""
-    inputs = [key for key in G.nodes[match['lock']]['keys'] if not G.nodes[key].get('disarms')]
+    """Fewer than 3 keys, not counting one that disarms the lock or a spare that makes up for a spent input: neither is
+    an input of its gate."""
+    inputs = [key for key in G.nodes[match['lock']]['keys']
+              if not G.nodes[key].get('disarms') and G.nodes[key]['key_type'] != SPARE]
     return len(inputs) < 3 and has_primary_key(G, match)
 
 
@@ -603,8 +767,8 @@ PRODUCTION_LIST = [
     Production('P7a', '7a', 'objective', 'Sequence lock: the goal moves behind a failable lock with a trap key, '
                'into its success area; the fail area leads there too, the long way', SAFE_AREA_WITH_GOAL,
                sequence_lock),
-    Production('P7ao', '7a', 'filler', 'Sequence lock in optional content: failing loses the success area; one-way '
-               'ways back lead from it through the fail area to the area before the lock', SAFE_AREA,
+    Production('P7ao', '7a', 'filler', 'Sequence lock in optional content: failing loses the success area; both areas have a '
+               'one-way back to the area before the lock', SAFE_AREA,
                optional_sequence_lock),
     Production('P7b', '7b', 'filler', 'Gambit: one failable lock in front of two equal areas, one opens for good',
                SAFE_AREA, gambit),
@@ -615,6 +779,46 @@ PRODUCTION_LIST = [
                'wrong pick drops into a fail area that returns', SAFE_AREA_WITH_GOAL, quick_choice),
     Production('P12b', '12b', 'objective', 'Cipher: the goal moves behind a choice of two made once; the fail area '
                'leads there too, the long way', SAFE_AREA_WITH_GOAL, cipher),
+    Production('P13', '13', 'filler', 'Advanced puzzle: a closed bistable AND lock with two reusable inputs, new area',
+               SAFE_AREA, advanced_puzzle),
+    Production('P14', '14', 'filler', 'Borrowed support: an open bistable AND shortcut held by two reusable supports, with a longer way beside it',
+               SAFE_AREA, borrowed_support),
+    Production('P15', '15', 'filler', 'Legendary quest: a failable AND lock with reusable pieces and a fake one, in '
+               'front of a success and a fail area', SAFE_AREA, legendary_quest),
+    Production('P16', '16', 'filler', 'Fragile balance: an open failable bistable AND lock with reusable supports, in '
+               'front of a success and a fail area', SAFE_AREA, fragile_balance),
+    Production('P17', '17', 'filler', 'Broken cycle: a closed stable AND lock with two reusable links, the way shuts '
+               'again behind', SAFE_AREA, broken_cycle),
+    Production('P18', '18', 'filler', 'Maintained passage: an open stable AND shortcut kept by two reusable inputs, with a longer way beside it',
+               SAFE_AREA, maintained_passage),
+    Production('P19', '19', 'filler', 'Parkour: a failable closed stable AND lock with reusable triggers; both areas '
+               'lead back', SAFE_AREA, parkour),
+    Production('P19t', '19', 'filler', 'Parkour, timed: the lock and its inputs are anchored, so no production separates them',
+               SAFE_AREA, timed(parkour)),
+    Production('P20', '20', 'filler', 'Juggling act: a failable open stable AND lock with reusable inputs; both '
+               'areas lead back', SAFE_AREA, juggling_act),
+    Production('P20t', '20', 'filler', 'Juggling act, timed: the lock and its inputs are anchored, so no production separates them',
+               SAFE_AREA, timed(juggling_act)),
+    Production('P21', '21', 'filler', 'Toll path: an open bistable AND shortcut paid with two consumables, with a longer way beside it',
+               SAFE_AREA, toll_path),
+    Production('P22', '22', 'filler', 'Burning bridges: an open failable bistable AND lock with consumable inputs '
+               'beside it; failing loses the success area', SAFE_AREA, burning_bridges),
+    Production('P22t', '22', 'filler', 'Burning bridges, timed: the lock and its inputs are anchored, so no production separates them',
+               SAFE_AREA, timed(burning_bridges)),
+    Production('P23', '23', 'filler', 'Recharge lock: a closed stable AND lock with two consumables; it shuts again '
+               'behind', SAFE_AREA, recharge_lock),
+    Production('P24', '24', 'filler', 'Ebbing passage: an open stable AND shortcut fed with consumables, with a refill '
+               'behind it and a longer way beside it', SAFE_AREA, ebbing_passage),
+    Production('P24t', '24', 'filler', 'Ebbing passage, timed: the lock and its inputs are anchored, so no production separates them',
+               SAFE_AREA, timed(ebbing_passage)),
+    Production('P25', '25', 'filler', 'Timed offering: a failable closed stable AND lock with consumable offerings and '
+               'a refill in the fail area; the window shuts again', SAFE_AREA, timed_offering),
+    Production('P25t', '25', 'filler', 'Timed offering, timed: the lock and its inputs are anchored, so no production separates them',
+               SAFE_AREA, timed(timed_offering)),
+    Production('P26', '26', 'filler', 'Race the fuel: a failable open stable AND lock with consumable fuel and a refill '
+               'in the fail area; it shuts again', SAFE_AREA, race_the_fuel),
+    Production('P26t', '26', 'filler', 'Race the fuel, timed: the lock and its inputs are anchored, so no production separates them',
+               SAFE_AREA, timed(race_the_fuel)),
     Production('P8', '8', 'meta', 'Complexity increase: one more key on a non-OR lock with fewer than 3 keys, not '
                'failable unless its keys are traps', complexity_pattern(), complexity_increase, can_take_a_key),
     Production('P9', '9', 'meta', 'Failure decrease: a secret passage around a failable lock, rarely into a fail area',

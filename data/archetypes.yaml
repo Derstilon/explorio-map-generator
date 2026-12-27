@@ -45,13 +45,31 @@
   status: named
   play_pattern: Set every input to its required state; the lock opens for good and the inputs stay usable.
   unusable_reason: ''
-  productions: []
+  productions:
+  - '13'
   sheet_lp: 0
   examples:
   - activate elements in order
   - rotate elements until all match
   - toggling one element toggles its neighbours (lights-out)
   - hourglasses within a time window, the last one beyond the door
+  details: A lock that asks to be solved, not paid. Its reusable inputs are set rather than spent, can be set again, and only their final state
+    counts. Once every one is right the lock stays open, whatever happens to them next.
+  mechanics: The inputs are parts of the room (switches, mirrors, statues, hourglasses) that the player sets. Nothing is used up. The lock opens
+    when all are right and never closes again.
+  gate_cases:
+    none_active: Shut.
+    one_active: With a single input the lock opens. With more, it waits.
+    some_active: 'Shut: the inputs that are right stay as set, and the lock waits for the rest.'
+    all_active: Opens for good.
+  differs_from:
+    locked-chest: There every key is spent and no state is set; here the inputs stay and can be set again.
+    broken-cycle: There the lock shuts again when a link is undone; here it stays open once solved.
+    legendary-quest: There a wrong piece forfeits the lock; here nothing can be lost by trying.
+  notes:
+  - 'Lock: a door or a mechanism with a panel, a set of statues, a rune wall.'
+  - 'Inputs: objects of the room that no other lock needs. Their order, and any window between them, is left to the room-map step.'
+  - 'Several puzzles in one area share nothing: each input belongs to one lock.'
 - id: borrowed-support
   combination:
     key_usage: REUSABLE
@@ -61,13 +79,32 @@
     base_state: OPEN
   name: Borrowed Support
   status: proposed
-  play_pattern: A shortcut stays open while all its reusable supports stay in place; taking one away to use elsewhere
-    closes the shortcut for good, leaving the longer way.
+  play_pattern: A shortcut stays open while all its reusable supports stay in place; taking one away to use elsewhere closes the shortcut for
+    good, leaving the longer way.
   unusable_reason: ''
-  productions: []
+  productions:
+  - '14'
   sheet_lp: 8
   examples:
   - crystals hold up a light bridge; taking one to power a machine elsewhere drops the bridge
+  details: An open shortcut that is held up by things the player could use elsewhere. Every support starts in place, so the shortcut is open and,
+    alone, only scenery; it matters once something asks for a support elsewhere (the borrowed-key complexity). Using one elsewhere costs the shortcut
+    for good, and returning it does not bring it back. The longer way remains.
+  mechanics: The supports lie in front of the lock and are reusable; an input is active while it is in place. They start in place, so the lock
+    starts open, and the first one taken away shuts it for good. A longer way leads to the same area, through a guarded lock of its own with an ordinary key on each side; getting its near key is dangerous.
+  gate_cases:
+    none_active: 'Shut for good: every support has been taken away.'
+    one_active: 'Shut for good: the other support was taken, and returning this one does not bring it back.'
+    some_active: 'Shut for good: any missing support is enough.'
+    all_active: 'Open: every support in place, which is the starting state.'
+  differs_from:
+    maintained-passage: There the way returns when the input is put back; here the loss is for good.
+    fragile-balance: There disturbing an input drops the player into a fail area; here only the shortcut is lost.
+    toll-path: There the keys are spent in payment; here they are reusable and stay in place.
+  notes:
+  - 'Lock: a bridge, a lift or a wall of light that something else holds up.'
+  - 'Supports: reusable items that another lock may also ask for. The borrowed-key complexity builds this cell by giving such a key a second lock.'
+  - The longer way beside the shortcut means this cell never closes a required path.
 - id: legendary-quest
   combination:
     key_usage: REUSABLE
@@ -79,10 +116,32 @@
   status: named
   play_pattern: Gather every piece of a set; losing or misusing a piece forfeits the lock.
   unusable_reason: ''
-  productions: []
+  productions:
+  - '15'
   sheet_lp: 4
   examples:
   - assemble a legendary warrior's outfit to open his chambers or enchant a weapon
+  details: A set quest with a trap among its pieces. Every real piece is reusable and can be lent to another lock, but a fake one that looks the
+    same fails the lock when used, and a lost piece forfeits it.
+  mechanics: 'The pieces lie in front of the lock. A fake piece (a cursed copy of an artifact) is a trap key: used on the lock it opens the fail
+    side instead. After a failure the fail area leads back, and the success area stays out of reach for good. Both areas behind the lock lead
+    back to the area in front of it; the door into the fail area is the negation of the other.'
+  gate_cases:
+    none_active: Shut. A fake piece is not counted by the gate.
+    one_active: With a single real piece the success side opens. With more, the lock waits for the rest.
+    some_active: The lock waits for the remaining real pieces.
+    all_active: The success side opens for good.
+  differs_from:
+    sequence-lock: There the keys are spent; here the pieces are reusable and can be borrowed.
+    advanced-puzzle: There nothing can be lost by trying; here a fake piece forfeits the lock.
+    fragile-balance: There an input is disturbed by accident; here a piece is picked wrongly.
+  notes:
+  - 'Lock: a warrior''s tomb, an anvil, an altar that accepts a complete set.'
+  - 'Pieces: dedicated items; the fake one has to be tell-apart-able before it is used (a clue, an identify effect). A real piece may double as
+    a key to another lock, since it is reusable.'
+  - The fake is a trap key, as in a Sequence Lock; no extra flavour is needed.
+  - Every area behind a branching lock has a one-way way back to the area in front of it, so no part of the three areas is cut off; the door into
+    the fail area is the negation of the other one.
 - id: fragile-balance
   combination:
     key_usage: REUSABLE
@@ -92,13 +151,34 @@
     base_state: OPEN
   name: Fragile Balance
   status: proposed
-  play_pattern: The path holds only while every input stays undisturbed; a misstep that disturbs one closes it for
-    good.
+  play_pattern: The path holds only while every input stays undisturbed; a misstep that disturbs one closes it for good.
   unusable_reason: ''
-  productions: []
+  productions:
+  - '16'
   sheet_lp: 12
   examples:
   - a ledge of stacked crates collapses for good if the player knocks any crate loose
+  details: An open path on a knife edge. Its reusable inputs only keep what is already there in place; disturbing one loses the path for good
+    and puts the player in a fail area. Every input starts in place, so the lock is open and, alone, only scenery until something takes an input
+    elsewhere.
+  mechanics: The lock starts open, with every input in place and undisturbed. Disturbing one (moving a relic, knocking a crate, putting out a
+    flame) shuts it for good and the player ends up in the fail area. Both areas behind the lock lead back to the area in front of it; the door
+    into the fail area is the negation of the other.
+  gate_cases:
+    none_active: 'Shut for good: every input has been disturbed.'
+    one_active: 'Shut for good: the other input was disturbed.'
+    some_active: 'Shut for good: any disturbed input is enough.'
+    all_active: 'Open: every input undisturbed, which is the starting state.'
+  differs_from:
+    borrowed-support: There taking a support costs only a shortcut; here the player falls into a fail area.
+    juggling-act: There the way returns when the inputs are restored; here the loss is for good.
+    burning-bridges: There consumables save the path; here the inputs are reusable and only have to be left alone.
+  notes:
+  - 'Lock: a ledge of stacked crates, a sleeping guardian, a vault whose counterweights keep the water out.'
+  - 'Failure is not only a fall: a flooded vault, a woken guardian or a broken ward all fit the fail area.'
+  - The inputs are reusable, but lifting one is the very thing that fails the lock.
+  - Every area behind a branching lock has a one-way way back to the area in front of it, so no part of the three areas is cut off; the door into
+    the fail area is the negation of the other one.
 - id: broken-cycle
   combination:
     key_usage: REUSABLE
@@ -108,15 +188,33 @@
     base_state: CLOSED
   name: Broken Cycle
   status: named
-  play_pattern: Restore every missing link with reusable inputs; the lock works while all links stay in place.
+  play_pattern: Restore every missing link with reusable inputs; the lock works while all links stay in place and shuts again when one is undone.
   unusable_reason: ''
-  productions: []
+  productions:
+  - '17'
   sheet_lp: 2
   examples:
   - 'broken circuit: throw a metal item or find wire'
   - crates block a laser
   - crystal not in the fire
   - water wheel without a current
+  details: A mechanism with gaps. The player fills every gap with a reusable input; it works for as long as they all stay, and shuts again as
+    soon as one is taken out.
+  mechanics: The links are reusable inputs in front of the lock. The lock opens when all are in place and returns to closed when one is removed;
+    a one-way way back leads from the area behind it.
+  gate_cases:
+    none_active: Shut.
+    one_active: With a single link the lock works. With more, it waits.
+    some_active: 'Shut: the links in place stay, and the lock waits for the rest.'
+    all_active: The way works while all stay in place.
+  differs_from:
+    advanced-puzzle: There the lock stays open once solved; here it shuts again when a link is undone.
+    maintained-passage: There the way starts open; here it starts closed.
+    recharge-lock: There every use is paid with consumables; here the links are reusable.
+  notes:
+  - 'Lock: a circuit, a laser behind crates, a water wheel that needs a current.'
+  - 'Links: reusable items or objects that no other lock needs.'
+  - The player passes while it works, so the inputs have to be in reach of the lock.
 - id: maintained-passage
   combination:
     key_usage: REUSABLE
@@ -126,13 +224,31 @@
     base_state: OPEN
   name: Maintained Passage
   status: proposed
-  play_pattern: The path is open while every reusable input stays active; removing one closes it until it is restored.
+  play_pattern: The path is open while every reusable input stays in place; removing one closes it until it is put back.
   unusable_reason: ''
-  productions: []
+  productions:
+  - '18'
   sheet_lp: 10
   examples:
   - moving platforms run while all their activator plates stay weighed down
   - a light bridge stays up while every mirror keeps the beam on it
+  details: An open shortcut that needs upkeep. Every input starts in place, so the way is open and, alone, only scenery until something takes
+    an input elsewhere. It shuts while an input is missing and opens again when it returns.
+  mechanics: The inputs are reusable and lie in front of the lock; an input is active while it is in place. It shuts behind whoever is on it,
+    so a one-way back leads from the area behind. Taking one away shuts the lock until it is put back; nothing is lost for good. A longer way
+    leads to the same area, through a guarded lock of its own with an ordinary key on each side; getting its near key is dangerous.
+  gate_cases:
+    none_active: 'Shut: no input in place; it opens again once they are all back.'
+    one_active: 'Shut: the other input is out, and the way returns when it is put back.'
+    some_active: Shut until every missing input is back.
+    all_active: 'Open: every input in place, which is the starting state.'
+  differs_from:
+    borrowed-support: There a support taken away loses the shortcut for good; here it returns when put back.
+    broken-cycle: There the way starts closed and is built by the player.
+    ebbing-passage: There the path closes on its own and needs consumables.
+  notes:
+  - 'Lock: moving platforms that run while their plates are weighed down, a light bridge on a beam.'
+  - 'Inputs: reusable items or objects (boulders, mirrors). Another lock may want them, which is the cost of upkeep.'
 - id: parkour
   combination:
     key_usage: REUSABLE
@@ -142,16 +258,37 @@
     base_state: CLOSED
   name: Parkour
   status: named
-  play_pattern: Trigger every input to open the path for a short time and cross before it closes; a slip sends the
-    player back.
+  play_pattern: Trigger every input to open the path for a short time and cross before it closes; a slip sends the player back.
   unusable_reason: ''
-  productions: []
+  productions:
+  - '19'
   sheet_lp: 6
   examples:
   - buttons start an obstacle course with a safe way back
   - turning bridge whose route you must remember
   - lava blocks
   - door open for a short moment
+  details: A course that opens briefly. The player sets every trigger, then crosses while the course is live; a slip drops them in a fail area,
+    and the course can be run again.
+  mechanics: The triggers are reusable. When all are set the lock opens, then shuts again by itself. The fail area leads back to the start; the
+    success area leads back once it is shut. Both areas behind the lock lead back to the area in front of it; the door into the fail area is the
+    negation of the other.
+  gate_cases:
+    none_active: Shut.
+    one_active: With a single trigger the course opens. With more, it waits.
+    some_active: 'Shut: the triggers set earlier are not held; the lock waits for the rest.'
+    all_active: Open for a short time.
+  differs_from:
+    juggling-act: There the way starts open and the inputs must be held while crossing; here they are set once to open it.
+    timed-offering: There the triggers are consumed; here they can be used on every run.
+    advanced-puzzle: There the inputs are set and the lock stays open; here it shuts again and the crossing is the test.
+  notes:
+  - 'Lock: a door that opens for a moment, a lava course, a turning bridge.'
+  - The time window is a placement constraint (triggers near the door, no other timed lock between); speed is the theme of this cell.
+  - 'Timed flavour: a graph whose lock is marked `timed` keeps the lock and every input in one area, with no other lock between them, and no production
+    can move them apart. Without the mark the same lock gives no such guarantee, so it stays a plain stable lock.'
+  - Every area behind a branching lock has a one-way way back to the area in front of it, so no part of the three areas is cut off; the door into
+    the fail area is the negation of the other one.
 - id: juggling-act
   combination:
     key_usage: REUSABLE
@@ -161,14 +298,37 @@
     base_state: OPEN
   name: Juggling Act
   status: proposed
-  play_pattern: Keep several reusable inputs active at once to keep the path open; dropping any closes it and drops
-    whoever is on it into a fail area to escape before retrying.
+  play_pattern: Keep several reusable inputs active at once to keep the path open; dropping any closes it and drops whoever is on it into a fail
+    area to escape before retrying.
   unusable_reason: ''
-  productions: []
+  productions:
+  - '20'
   sheet_lp: 14
   examples:
-  - boulders or summons hold several plates down while the player crosses moving platforms; a released plate drops
-    the player into the pit below
+  - boulders or summons hold several plates down while the player crosses moving platforms; a released plate drops the player into the pit below
+  details: An open path that several things hold at once. The player crosses through traps that send them back to the start; the way is closed
+    while they travel back, and reopens when the inputs are held again. Every input starts in place, so the lock is open and, alone, only scenery
+    until something takes an input elsewhere.
+  mechanics: The three inputs are reusable and must all be held, which is how the lock starts. A released input shuts the lock and the player
+    falls into the fail area; the input stays where it was, in front of the lock, and has to be held again from there. Both areas behind the lock
+    lead back to the area in front of it; the door into the fail area is the negation of the other. A lock that shuts behind the player never
+    traps them.
+  gate_cases:
+    none_active: 'Shut: nothing is held, and whoever is on the path falls into the fail area.'
+    one_active: 'Shut: the other input is not held.'
+    some_active: 'Shut: the inputs that are held are not enough.'
+    all_active: 'Open: every input held, which is the starting state.'
+  differs_from:
+    parkour: There the way starts closed and is opened for a moment; here it is open and must be kept open.
+    fragile-balance: There a disturbed input loses the path for good; here the inputs can be restored.
+    maintained-passage: There a missing input costs nothing; here it drops the player into a fail area.
+  notes:
+  - 'Lock: platforms held by plates, a bridge held by summons.'
+  - 'Skill-based: several traps send the player back to the start, and the time spent getting back is the closed state.'
+  - 'Timed flavour: a graph whose lock is marked `timed` keeps the lock and every input in one area, with no other lock between them, and no production
+    can move them apart. Without the mark the same lock gives no such guarantee, so it stays a plain stable lock.'
+  - Every area behind a branching lock has a one-way way back to the area in front of it, so no part of the three areas is cut off; the door into
+    the fail area is the negation of the other one.
 - id: locked-chest
   combination:
     key_usage: CONSUMABLE
@@ -216,13 +376,32 @@
     base_state: OPEN
   name: Toll Path
   status: proposed
-  play_pattern: A shortcut stays open while the player pays every required consumable when asked; refusing closes
-    it for good, leaving the longer way.
+  play_pattern: A shortcut stays open once the player pays every required consumable when asked; refusing closes it for good, leaving the longer
+    way.
   unusable_reason: ''
-  productions: []
+  productions:
+  - '21'
   sheet_lp: 9
   examples:
   - a ferryman takes the player across a shortcut for a coin each time; refuse once and he leaves for good
+  details: A paid passage. The way starts open because every payment is promised; a guard asks for them, and paying them all settles it for good.
+    Refusing one closes it for good. Killing the guard is a different way, not part of this lock.
+  mechanics: Each payment is a consumable input, shown as its own bowl with a visible tally. Every payment stays spent. The guard stands at the
+    lock, which is guarded. Refusing one shuts the shortcut for good. A longer way leads to the same area, through a guarded lock of its own with
+    an ordinary key on each side; getting its near key is dangerous.
+  gate_cases:
+    none_active: 'Shut for good: every payment refused.'
+    one_active: 'Shut for good: a payment refused already closes it.'
+    some_active: 'Shut for good: one payment refused, however many were made.'
+    all_active: 'Open for good: every payment made.'
+  differs_from:
+    recharge-lock: There the lock shuts again after each use and asks anew; here one payment settles it.
+    borrowed-support: There the keys are reusable and stay in place; here they are spent.
+    locked-chest: There the way starts closed and is never refused; here it starts open and the player can walk away.
+  notes:
+  - 'Lock: a troll on a bridge, a ferryman, a toll booth.'
+  - 'Payments: consumables with no other use, or from a supply that refills.'
+  - The guard can be killed or bypassed through a second source (a proposed complexity), which is not part of the AND.
 - id: sequence-lock
   combination:
     key_usage: CONSUMABLE
@@ -232,8 +411,7 @@
     base_state: CLOSED
   name: Sequence Lock
   status: named
-  play_pattern: Spend every required key on the lock; a wrong use wastes the key and opens the fail side instead
-    of the success side.
+  play_pattern: Spend every required key on the lock; a wrong use wastes the key and opens the fail side instead of the success side.
   unusable_reason: ''
   productions:
   - 7a
@@ -242,11 +420,11 @@
   - offering of loot from enemies who desecrated a temple
   - item to destroy in a gas room; gas potions as a spare key
   - 'feed a smelter the named ingots: a gilded lead one cracks the crucible and opens the slag chute instead of the vault'
-  details: 'A lock that judges what it is given. Every real key opens the way to the reward; a false one opens another way
-    instead. The name refers to the steps of the ritual: the story graph models no order between the keys.'
-  mechanics: Real keys are spent into the lock. A false key (the trap) is spent too and opens the fail side, after which
-    this lock stays shut. Where the player has to get through, the fail side leads on to the success side through a secret
-    lock, at a cost; elsewhere the reward is lost.
+  details: 'A lock that judges what it is given. Every real key opens the way to the reward; a false one opens another way instead. The name refers
+    to the steps of the ritual: the story graph models no order between the keys.'
+  mechanics: Real keys are spent into the lock. A false key (the trap) is spent too and opens the fail side, after which this lock stays shut.
+    Where the player has to get through, the fail side leads on to the success side through a secret lock, at a cost; elsewhere the reward is
+    lost.
   gate_cases:
     none_active: Shut. False keys are not counted by the gate.
     one_active: With a single real key the success side opens. With more, the lock waits for the rest.
@@ -259,8 +437,10 @@
   notes:
   - 'Lock: an altar, a furnace, an offering bowl, anything that accepts an item and cannot give it back.'
   - 'Keys: dedicated items, and a look-alike as the trap. The player needs a way to tell them apart before spending one.'
-  - 'The long way through the fail side has to cost something the theme makes plain (a worse guardian, a flooded crypt),
-    so that it still reads as a failure.'
+  - The long way through the fail side has to cost something the theme makes plain (a worse guardian, a flooded crypt), so that it still reads
+    as a failure.
+  - Every area behind a branching lock has a one-way way back to the area in front of it, so no part of the three areas is cut off; the door into
+    the fail area is the negation of the other one.
 - id: burning-bridges
   combination:
     key_usage: CONSUMABLE
@@ -270,16 +450,40 @@
     base_state: OPEN
   name: Burning bridges
   status: named
-  play_pattern: The open path is being destroyed; spend every required consumable in time to save it, or lose it
-    for good.
+  play_pattern: The open path is being destroyed; spend every required consumable in time to save it, or lose it for good.
   unusable_reason: ''
-  productions: []
+  productions:
+  - '22'
   sheet_lp: 13
   examples:
   - 'bridge burning from both ends: water or ice potions'
   - closing trash compactor drops you a floor
   - drills destroy a ledge
   - corridor filling with water or sand
+  details: A path that is lost for good unless the player acts. One consumable saves one hazard; every hazard is static and has its own key, so
+    the number of keys is the number of hazards. Every input starts in place, so the lock is open and, alone, only scenery until something takes
+    an input elsewhere.
+  mechanics: The lock starts open while the bridge still holds; the hazards act on it, and each consumable holds one off. The consumables lie
+    in the lock's own area, each one guarded, so the player has them at hand. A hazard left unanswered drops the player into the fail area and
+    loses the success area for good. Both areas behind the lock lead back to the area in front of it; the door into the fail area is the negation
+    of the other.
+  gate_cases:
+    none_active: 'Shut for good: no hazard held off.'
+    one_active: 'Shut for good: a hazard is left.'
+    some_active: 'Shut for good: any hazard left is enough.'
+    all_active: 'Open: every hazard held off, and saved for good.'
+  differs_from:
+    race-the-fuel: There the way shuts again and can be tried once more; here the loss is for good.
+    fragile-balance: There the inputs are reusable and must be left alone; here consumables save the path.
+    toll-path: There the way is paid for in advance; here it is lost by acting too late.
+  notes:
+  - 'Lock: a bridge on fire, a corridor filling with water, drills destroying a ledge.'
+  - 'The timing is a placement constraint: keys lie in the lock''s area, with nothing slow between.'
+  - A flavour without speed (a decaying ward renewed pillar by pillar) still needs nearby keys.
+  - 'Timed flavour: a graph whose lock is marked `timed` keeps the lock and every input in one area, with no other lock between them, and no production
+    can move them apart. Without the mark the same lock gives no such guarantee, so it stays a plain stable lock.'
+  - Every area behind a branching lock has a one-way way back to the area in front of it, so no part of the three areas is cut off; the door into
+    the fail area is the negation of the other one.
 - id: recharge-lock
   combination:
     key_usage: CONSUMABLE
@@ -291,27 +495,62 @@
   status: proposed
   play_pattern: Spend every required consumable to open the lock for a while; when it closes, it needs a new set.
   unusable_reason: ''
-  productions: []
+  productions:
+  - '23'
   sheet_lp: 3
   examples:
   - a door powered by magic batteries that drain after it opens
-- id: fuelled-passage
+  details: A machine that eats its fuel. Every crossing costs a fresh set of consumables, and there is no way to break it or make it permanent.
+  mechanics: The inputs are consumable and lie in front of the lock. Once spent, the lock opens, then shuts again by itself; a one-way way back
+    leads from the area behind. Two refills lie behind the lock, one for each input.
+  gate_cases:
+    none_active: Shut.
+    one_active: With a single input the lock opens for a while. With more, it waits.
+    some_active: 'Shut: the inputs spent are not kept.'
+    all_active: Open for a while.
+  differs_from:
+    toll-path: There one payment settles it; here every crossing is paid again.
+    timed-offering: There missing the window wastes the offering; here the lock simply shuts.
+    locked-chest: There the lock opens for good; here it shuts again.
+  notes:
+  - 'Lock: a door on magic batteries, an automatic troll behind a lab grille asking for its payment.'
+  - 'Inputs: consumables from a supply that refills, or the player runs dry.'
+- id: ebbing-passage
   combination:
     key_usage: CONSUMABLE
     gate: AND
     open_mode: STABLE
     access: REQUIRED_OR_OPTIONAL
     base_state: OPEN
-  name: Fuelled Passage
+  name: Ebbing Passage
   status: proposed
-  play_pattern: The path is open while it is fed; when it runs dry, every required consumable must be refilled to
-    reopen it.
+  play_pattern: The path is open while it is fed; it ebbs shut for a spell, and only consumables bring it back, with refills on the far side.
   unusable_reason: ''
-  productions: []
+  productions:
+  - '24'
   sheet_lp: 11
   examples:
-  - a walkway runs on a water wheel while its tank drains; refill the tank with buckets from the stream beside it
-    to run it again
+  - a walkway runs on a water wheel while its tank drains; refill the tank with buckets from the stream beside it to run it again
+  details: 'An open shortcut that ebbs shut on its own and reopens only when it is fed: waiting never brings it back. A buffer closes it for a
+    while; consumables put it back. The longer way costs something. Every input starts in place, so the lock is open and, alone, only scenery
+    until something takes an input elsewhere.'
+  mechanics: The lock starts open, every input in place, and ebbs shut by itself. Its consumables lie in front of it; two refills lie behind it,
+    one for each input, in the area the shortcut leads to, which the longer way reaches as well. A one-way way back leads from there. A longer
+    way leads to the same area, through a guarded lock of its own with an ordinary key on each side; getting its near key is dangerous.
+  gate_cases:
+    none_active: 'Shut: nothing supplied; it needs feeding again.'
+    one_active: 'Shut: the other input is missing.'
+    some_active: 'Shut: the inputs spent are not kept.'
+    all_active: 'Open: every input supplied, which is the starting state.'
+  differs_from:
+    maintained-passage: There the way shuts only when an input is removed; here it shuts by itself.
+    toll-path: There a payment is final; here the way ebbs again and needs feeding.
+    recharge-lock: There the lock starts closed; here it starts open.
+  notes:
+  - 'Lock: a walkway driven by a water wheel whose tank drains, with buckets to refill it from the stream beside it.'
+  - The buffer is a placement and content matter (enemy waves during the wait); the gate keeps asking for its keys.
+  - 'Timed flavour: a graph whose lock is marked `timed` keeps the lock and every input in one area, with no other lock between them, and no production
+    can move them apart. Without the mark the same lock gives no such guarantee, so it stays a plain stable lock.'
 - id: timed-offering
   combination:
     key_usage: CONSUMABLE
@@ -323,10 +562,32 @@
   status: proposed
   play_pattern: Spend every required consumable to open the lock for a short time; missing the window wastes them.
   unusable_reason: ''
-  productions: []
+  productions:
+  - '25'
   sheet_lp: 7
   examples:
   - blood in every bowl opens a shrine door for a few seconds; the offerings are gone either way
+  details: An offering desk with a short window. The player spends every offering, then must cross before the lock shuts; missing it wastes them
+    and puts the player in a fail area.
+  mechanics: The inputs are consumable. The lock opens for a short time, then shuts again; a slip drops the player into a fail area that holds
+    a refill, so the offerings can be made again. Both areas behind the lock lead back to the area in front of it; the door into the fail area
+    is the negation of the other.
+  gate_cases:
+    none_active: Shut.
+    one_active: With a single offering the lock opens for a short time. With more, it waits.
+    some_active: 'Shut: the offerings spent are gone.'
+    all_active: Open for a short time.
+  differs_from:
+    recharge-lock: There the lock cannot be missed; here missing the window loses the offerings.
+    parkour: There the triggers are reusable and the course can be run again; here they are spent.
+    race-the-fuel: There the lock starts open and the fuel is spent while crossing.
+  notes:
+  - 'Lock: a broken automatic troll, an offering bowl over a shrine door, a bridge with its own parkour course.'
+  - 'Refill: one spare consumable for each input in the fail area; a spare is no input of the gate.'
+  - 'Timed flavour: a graph whose lock is marked `timed` keeps the lock and every input in one area, with no other lock between them, and no production
+    can move them apart. Without the mark the same lock gives no such guarantee, so it stays a plain stable lock.'
+  - Every area behind a branching lock has a one-way way back to the area in front of it, so no part of the three areas is cut off; the door into
+    the fail area is the negation of the other one.
 - id: race-the-fuel
   combination:
     key_usage: CONSUMABLE
@@ -336,13 +597,36 @@
     base_state: OPEN
   name: Race the Fuel
   status: proposed
-  play_pattern: Spend every required consumable to keep the path open while crossing; running out midway drops the
-    player back.
+  play_pattern: Spend every required consumable to keep the path open while crossing; running out midway drops the player back.
   unusable_reason: ''
-  productions: []
+  productions:
+  - '26'
   sheet_lp: 15
   examples:
   - a boat across a lava lake moves while it burns coal; running out drifts it back to the shore
+  details: An open crossing that burns fuel. The speed-up item is itself a required key; running out before the end drops the player into a fail
+    area, and the way shuts again until it is fed; a depot of refills lies at the start. Every input starts in place, so the lock is open and,
+    alone, only scenery until something takes an input elsewhere.
+  mechanics: The inputs are consumable and lie in front of the lock, which starts open with them supplied. Spent fuel keeps it open for a while;
+    at the end it shuts. A failed crossing leaves the player in a fail area that leads back to the lock's own area, where a refill for each input
+    waits, so it can be tried again. Both areas behind the lock lead back to the area in front of it; the door into the fail area is the negation
+    of the other.
+  gate_cases:
+    none_active: 'Shut: no fuel supplied.'
+    one_active: 'Shut: the other input is missing.'
+    some_active: 'Shut: the fuel left is not enough.'
+    all_active: 'Open: every input supplied, which is the starting state.'
+  differs_from:
+    burning-bridges: There the loss is for good; here the way shuts again and can be tried once more.
+    timed-offering: There the lock starts closed and opens for a moment.
+    ebbing-passage: There running dry shuts the way until it is fed again; here it also drops the player.
+  notes:
+  - 'Lock: a boat on a lava lake that burns coal, a cable car with a fuel tank.'
+  - 'Refill: one spare consumable for each input, as a depot in the lock''s own area; a spare is no input of the gate.'
+  - 'Timed flavour: a graph whose lock is marked `timed` keeps the lock and every input in one area, with no other lock between them, and no production
+    can move them apart. Without the mark the same lock gives no such guarantee, so it stays a plain stable lock.'
+  - Every area behind a branching lock has a one-way way back to the area in front of it, so no part of the three areas is cut off; the door into
+    the fail area is the negation of the other one.
 - id: any-means
   combination:
     key_usage: REUSABLE
@@ -560,10 +844,10 @@
   examples:
   - 'failed ritual: finish the blood circle to summon an enemy, or use holy water to summon a chest'
   - 'two cages hang from one counterweight: the token that raises one drops the other down the shaft'
-  details: 'A bet between two sides of equal worth. There is no right answer and no puzzle to solve: taking one side gives
-    up the other, and the player knows that before choosing.'
-  mechanics: The first key spent opens one side for good and locks the other out. Both sides have to be visibly tied to
-    the one mechanism that does this.
+  details: 'A bet between two sides of equal worth. There is no right answer and no puzzle to solve: taking one side gives up the other, and the
+    player knows that before choosing.'
+  mechanics: The first key spent opens one side for good and locks the other out. Both sides have to be visibly tied to the one mechanism that
+    does this.
   gate_cases:
     none_active: Both sides are shut.
     one_active: The chosen side opens for good; the other stays shut for good.
@@ -577,6 +861,7 @@
   - 'Lock: two devices joined by one mechanism: linked cages, a split seal, a two-faced altar.'
   - 'Keys: a spent item or charge. The sides may differ in kind of reward, not in worth.'
   - Never holds anything the player needs, as one side is always lost.
+  - Both areas lead back to the area in front of the lock; the door into the second choice is the negation of the first.
 - id: quick-patch
   combination:
     key_usage: CONSUMABLE
@@ -1048,8 +1333,7 @@
     base_state: CLOSED
   name: Death Trap
   status: named
-  play_pattern: Cross without activating any wrong input; one wrong step drops the player into the fail area, from
-    which they can retry.
+  play_pattern: Cross without activating any wrong input; one wrong step drops the player into the fail area, from which they can retry.
   unusable_reason: ''
   productions:
   - 7c
@@ -1058,10 +1342,10 @@
   - spikes under a wrong panel
   - floor collapses on a wrong panel or a reversed combination
   - 'a tiled hall: stepping on a cracked tile drops the player into the cellar, whose stair comes up at the door'
-  details: A crossing where the floor itself is the enemy. The player wins by leaving the wrong input alone; touching it
-    drops them somewhere they have to get out of, and the trap is still armed when they return.
-  mechanics: The wrong input is never used up and the drop resets, so the trap can be sprung any number of times. A clue
-    tells the wrong input apart.
+  details: A crossing where the floor itself is the enemy. The player wins by leaving the wrong input alone; touching it drops them somewhere
+    they have to get out of, and the trap is still armed when they return.
+  mechanics: The wrong input is never used up and the drop resets, so the trap can be sprung any number of times. A clue tells the wrong input
+    apart.
   gate_cases:
     none_active: The way across is safe.
     one_active: The floor gives way into the fail area; the player climbs back and tries again.
@@ -1074,9 +1358,10 @@
   notes:
   - 'Lock: a floor, a bridge or a hall of panels above an area with a way out.'
   - 'Keys: fixed traps (panels, plates, ropes), never items the player carries. The clue is not an input of the gate.'
-  - 'The fail area may hold something that disarms the trap for good, as a consolation for the fall. It is not one of the
-    lock''s inputs.'
+  - The fail area may hold something that disarms the trap for good, as a consolation for the fall. It is not one of the lock's inputs.
   - 'There can be more than one trap key: a further one is the same kind of trap again.'
+  - Every area behind a branching lock has a one-way way back to the area in front of it, so no part of the three areas is cut off; the door into
+    the fail area is the negation of the other one.
 - id: guarded-crossing
   combination:
     key_usage: REUSABLE
@@ -1343,8 +1628,8 @@
     base_state: CLOSED
   name: Quick Choice
   status: proposed
-  play_pattern: Activate exactly one input under time pressure; the right one opens the lock for a while, a wrong
-    one drops the player into a fail area to escape before retrying.
+  play_pattern: Activate exactly one input under time pressure; the right one opens the lock for a while, a wrong one drops the player into a
+    fail area to escape before retrying.
   unusable_reason: ''
   productions:
   - 12a
@@ -1352,8 +1637,8 @@
   examples:
   - pick the right rune while the floor drops away; the wrong one drops the player into the cellar to climb back
   details: A quick pick between a right input and a wrong one, made under pressure. A wrong pick is a setback, never a loss.
-  mechanics: Neither input is used up. The right one opens the way for a while; the wrong one drops the player into a fail
-    area with a way back to try again. Past the right side, a one-way way back leads out.
+  mechanics: Neither input is used up. The right one opens the way for a while; the wrong one drops the player into a fail area with a way back
+    to try again. Past the right side, a one-way way back leads out.
   gate_cases:
     none_active: Shut.
     one_active: The right one opens the way; the wrong one drops the player.
@@ -1366,6 +1651,8 @@
   notes:
   - 'Lock: a floor that gives way, a rising flood, a closing wall.'
   - 'Keys: fixed inputs (runes, levers, plates) side by side.'
+  - Every area behind a branching lock has a one-way way back to the area in front of it, so no part of the three areas is cut off; the door into
+    the fail area is the negation of the other one.
 - id: monster-assist
   combination:
     key_usage: REUSABLE
@@ -1426,8 +1713,7 @@
     base_state: CLOSED
   name: Cipher
   status: named
-  play_pattern: Choose exactly one of several solutions; the right one opens the lock for good, a wrong one seals
-    it for good.
+  play_pattern: Choose exactly one of several solutions; the right one opens the lock for good, a wrong one seals it for good.
   unusable_reason: ''
   productions:
   - 12b
@@ -1439,10 +1725,10 @@
   - cultist blood symbols on crates
   - generator codes overload
   - one true statuette among false ones
-  details: A riddle with one answer and one attempt. Where the player has to get through, a wrong answer does not end the
-    run but sends them the long way.
-  mechanics: The first use decides. The right input opens the lock for good; the wrong one seals it and opens the fail side,
-    which leads on through a secret lock at a cost.
+  details: A riddle with one answer and one attempt. Where the player has to get through, a wrong answer does not end the run but sends them the
+    long way.
+  mechanics: The first use decides. The right input opens the lock for good; the wrong one seals it and opens the fail side, which leads on through
+    a secret lock at a cost.
   gate_cases:
     none_active: Shut.
     one_active: The right one opens the lock; the wrong one seals it.
@@ -1456,6 +1742,8 @@
   - 'Lock: a sealed door with symbols, a row of statues, a code panel.'
   - 'Keys: dedicated single-use answers, with something that lets the player reason out the right one.'
   - The long way has to cost something the theme makes plain.
+  - Every area behind a branching lock has a one-way way back to the area in front of it, so no part of the three areas is cut off; the door into
+    the fail area is the negation of the other one.
 - id: fateful-fork
   combination:
     key_usage: CONSUMABLE

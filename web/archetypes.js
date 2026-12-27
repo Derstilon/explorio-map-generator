@@ -60,7 +60,9 @@ const VALUE_LABELS = {
   'one-area-secret': 'One area, secret passage', 'two-areas-secret': 'Two areas, secret passage',
   'two-areas-bypass': 'Two areas, secret lock', 'two-areas-bypass-secret': 'Two areas, secret lock and passage',
   'two-areas-returns-secret': 'Two areas, one-way back and secret passage',
-  'one-area-returns': 'One area, one-way back', 'two-areas-returns': 'Two areas, one-way back',
+  'one-area-returns': 'One area, one-way back', 'two-areas-bypass-returns': 'Two areas, secret lock and one-way back',
+  'two-areas-bypass-returns-secret': 'Two areas, secret lock, one-way back and secret passage',
+  'one-area-bypass': 'One area, longer way', 'one-area-bypass-returns': 'One area, longer way and one-way back', 'two-areas-returns': 'Two areas, one-way back',
 };
 // What a meta production does to a graph, for the caption.
 const META_EFFECTS = {
@@ -380,9 +382,10 @@ function moveSelection(event) {
 
 // ---------- detail ----------
 
-function lockLabels(archetype) {
+function lockLabels(archetype, node) {
   const { gate, base_state: state, open_mode: mode, access } = archetype.combination;
-  return [`LOCK ${gate}`, `starts ${valueLabel(state).toLowerCase()}`, valueLabel(mode).toLowerCase(), valueLabel(access).toLowerCase()];
+  return [`LOCK ${gate}`, `starts ${valueLabel(state).toLowerCase()}`, valueLabel(mode).toLowerCase(), valueLabel(access).toLowerCase(),
+    ...(node && node.timed ? ['timed'] : [])];
 }
 
 function keyLabels(node) {
@@ -390,9 +393,10 @@ function keyLabels(node) {
   if (node.disarms) return [node.id, 'disarms'];
   // a clue doesn't act on the lock, so its usage means nothing
   if (node.key_type === 'CLUE') return [node.id, 'clue'];
-  const kind = [valueLabel(node.reusability), ...(node.key_type === 'PRIMARY' ? [] : [node.key_type]), ...(node.trap ? ['trap'] : [])];
+  const usage = [...(node.secret ? ['secret'] : []), valueLabel(node.reusability)].join(', ').toLowerCase();
   // a guarded key is told by its dashed ring: the word would not fit beside a key on the fail circle
-  return [node.id, [...(node.secret ? ['secret'] : []), ...kind].join(', ').toLowerCase()];
+  const kind = [...(node.key_type === 'PRIMARY' ? [] : [node.key_type]), ...(node.trap ? ['trap'] : [])].join(', ').toLowerCase();
+  return [node.id, usage, ...(kind ? [kind] : [])];
 }
 
 function renderPlan(archetype) {
@@ -406,7 +410,7 @@ function renderPlan(archetype) {
     return;
   }
   const { productions, then, left_out: leftOut, graph } = graphs[view.graph];
-  drawCirclePlan($('plan'), graph, { lockLabels: () => lockLabels(archetype), keyLabels });
+  drawCirclePlan($('plan'), graph, { lockLabels: (node) => lockLabels(archetype, node), keyLabels });
   $('plan').setAttribute('aria-label', `Circle plan of ${archetype.name}`);
   $('graph-position').textContent = `Graph ${view.graph + 1} of ${graphs.length}`;
   const failArea = graph.nodes.find((node) => node.outcome === 'fail');

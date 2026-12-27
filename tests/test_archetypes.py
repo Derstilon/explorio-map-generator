@@ -64,7 +64,7 @@ def broken(entries, change):
 @pytest.mark.parametrize('change, message', [
     (lambda entries: entries.append(copy.deepcopy(entries[0]) | {'id': 'copy', 'name': 'Copy'}),
      'share the combination REUSABLE · AND'),
-    (lambda entries: entries.pop(5), '1 combinations have no entry'),
+    (lambda entries: entries.pop(-1), '1 combinations have no entry'),
     (lambda entries: entries[0]['combination'].update(gate='NOT'), "gate 'NOT' is not one of"),
     (lambda entries: entries[0]['combination'].update(access='REQUIRED'), "access 'REQUIRED' is not one of"),
     (lambda entries: entries[3].update(status='unusable', unusable_reason=''), 'needs an unusable_reason'),
@@ -182,9 +182,10 @@ def test_export_and_frames_carry_the_archetype():
 def test_importer_seeds_the_same_combinations_and_sheet_rows_as_the_data_file(catalogue):
     from tools.import_archetype_sheet import DEFAULT_SHEET, build_entries, read_sheet
     seeded = build_entries(read_sheet(DEFAULT_SHEET))
-    # productions 12a and 12b are not in the sheet
+    # productions 12a, 12b and 13 on are not in the sheet
     assert [(entry['sheet_lp'], entry['productions']) for entry in seeded] == [
-        (archetype.sheet_lp, [number for number in archetype.productions if not number.startswith('12')])
+        (archetype.sheet_lp, [number for number in archetype.productions
+                              if not number.startswith('12') and not (number.isdigit() and int(number) >= 13)])
         for archetype in catalogue]
     assert {entry['name'] for entry in seeded if entry['status'] == 'named'} == {
         archetype.name for archetype in catalogue if archetype.status == 'named'}

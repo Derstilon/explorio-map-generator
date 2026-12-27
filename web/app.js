@@ -32,7 +32,7 @@ const EDGE_HEADINGS = {
 const TOOLTIP_FIELDS = [
   ['role', 'Role'], ['type', 'Type'], ['created_by', 'Created by'], ['depth', 'Depth'],
   ['logic_gate', 'Logic gate'], ['lock_state', 'Base state'], ['open_mode', 'Open mode'], ['access_mode', 'Access'],
-  ['reusability', 'Key usage'], ['key_type', 'Key type'], ['trap', 'Trap'], ['secret', 'Secret'], ['guarded', 'Guarded'], ['trapped', 'Trapped'], ['bait', 'Dead end'], ['bypass', 'Bypass'], ['costly', 'Costly way on'], ['disarms', 'Disarms the trap'], ['lock', 'Opens lock'], ['keys', 'Keys'], ['locks', 'Locks'],
+  ['reusability', 'Key usage'], ['key_type', 'Key type'], ['trap', 'Trap'], ['secret', 'Secret'], ['guarded', 'Guarded'], ['trapped', 'Trapped'], ['bait', 'Dead end'], ['bypass', 'Bypass'], ['long_way', 'Longer way'], ['timed', 'Timed'], ['anchored', 'Anchored'], ['costly', 'Costly way on'], ['disarms', 'Disarms the trap'], ['lock', 'Opens lock'], ['keys', 'Keys'], ['locks', 'Locks'],
   ['outcome', 'Outcome'], ['env_biome', 'Environment biome'], ['enc_biome', 'Encounter biomes'], ['archetype', 'Archetype'], ['flavour', 'Flavour'],
   ['complexity', 'Complexity'],
 ];
@@ -391,6 +391,7 @@ function showTooltip(event) {
   } else {
     heading.textContent = EDGE_HEADINGS[data.mode](data.source, data.target);
     if (data.removed) addRow('Change', 'removed in this step');
+    if (data.negated) addRow('Door', 'negated: open exactly when the other door is shut');
   }
   tooltip.replaceChildren(heading, table);
   tooltip.hidden = false;

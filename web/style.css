@@ -171,6 +171,7 @@ input[type=search] { width: 100%; padding: 6px 8px; border: 1px solid var(--line
 .plan text { font-size: 13px; fill: var(--text); }
 .plan .major { font-weight: 700; }
 .plan .minor { fill: var(--muted); }
+.plan[hidden] { display: none; }
 .plan text.lock-id { font-size: 12px; font-weight: 700; fill: #fff; }
 .plan-lock.added text.lock-id { fill: var(--text); }
 .plan-circle { fill: none; stroke: #3b6ea8; stroke-width: 3; }

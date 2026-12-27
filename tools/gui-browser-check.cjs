@@ -467,6 +467,18 @@ async function download(page, buttonId) {
   const badGuards = (plan) => page.evaluate((plan) => [...document.querySelectorAll(`${plan} .guard`)]
     .filter((guard) => guard.previousElementSibling || getComputedStyle(guard).fill === 'none')
     .map((guard) => guard.parentElement.dataset.id), plan);
+  // no other curve runs through or close by a side lock's diamond
+  const crossedLocks = (plan) => page.evaluate((plan) => [...document.querySelectorAll(`${plan} .plan-lock[data-on]`)]
+    .filter((diamond) => {
+      const { e: x, f: y } = diamond.transform.baseVal.consolidate().matrix;
+      const half = diamond.querySelector('path:not(.guard)').getBBox().width / 2;
+      return [...document.querySelectorAll(`${plan} .plan-passage`)].filter((other) => other.dataset.id !== diamond.dataset.on)
+        .some((other) => {
+          const path = other.querySelector('path');
+          return Array.from({ length: 401 }, (_, i) => path.getPointAtLength((path.getTotalLength() * i) / 400))
+            .some((point) => Math.abs(point.x - x) + Math.abs(point.y - y) < 2 * half);
+        });
+    }).map((diamond) => `${diamond.dataset.on} crossed`), plan);
   const plans = [];
   const badMarks = [];
   for (const [archetype, index] of generated.flatMap((entry) => entry.graphs.map((_, i) => [entry, i]))) {
@@ -530,7 +542,7 @@ async function download(page, buttonId) {
       !document.querySelector(`#plan [data-id="${id}"] tspan`).textContent.endsWith(`→ ${lock}`)
       || ![...document.querySelectorAll('#plan .lock-id')].some((text) => text.textContent === lock)
     )).map(({ id }) => id), keys);
-    wrong.push(...await badGuards('#plan'));
+    wrong.push(...await badGuards('#plan'), ...await crossedLocks('#plan'));
     if (wrong.length) badMarks.push(`${archetype.id} ${index + 1}: ${wrong.join()}`);
   }
   const badPlans = plans.filter(Boolean);
@@ -633,14 +645,20 @@ async function download(page, buttonId) {
   const lockLooks = {};
   for (const id of await page.$$eval('#complexity-rows tr[data-id]', (rows) => rows.map((row) => row.dataset.id))) {
     await page.click(`#complexity-rows tr[data-id="${id}"]`);
-    const [drawn, nodes] = await page.evaluate(() => [document.querySelectorAll('#complexity-plan [data-id]').length,
-      view.complexities.find((entry) => entry.id === view.complexity).graph.nodes.length]);
-    if (drawn !== nodes) undrawn.push(`${id} ${drawn}/${nodes}`);
-    const wrong = await page.evaluate(() => view.complexities.find((entry) => entry.id === view.complexity).graph.nodes
-      .filter((node) => node.opens && document.querySelector(`#complexity-plan [data-id="${node.id}"] tspan`).textContent
-        !== `${node.label} → ${node.opens.join(', ')}`).map((node) => node.id));
-    wrong.push(...await badGuards('#complexity-plan'));
-    if (wrong.length) mislabelled.push(`${id}: ${wrong.join()}`);
+    const variants = await page.evaluate(() => view.complexities.find((entry) => entry.id === view.complexity).graphs.length);
+    for (const [index, plan] of ['#complexity-plan', '#complexity-plan-2'].entries()) {
+      const [drawn, nodes] = await page.evaluate(([plan, index]) => [document.querySelectorAll(`${plan} [data-id]`).length,
+        view.complexities.find((entry) => entry.id === view.complexity).graphs[index]?.nodes.length || 0], [plan, index]);
+      if (drawn !== nodes) undrawn.push(`${id} ${index + 1}: ${drawn}/${nodes}`);
+      if ((await page.isVisible(plan)) !== index < variants) undrawn.push(`${id} ${index + 1}: shown wrongly`);
+      if (index >= variants) continue;
+      await page.locator(plan).screenshot({ path: screenshotPath.replace(/\.png$/, `-complexity-${id}-${index + 1}.png`) });
+      const wrong = await page.evaluate(([plan, index]) => view.complexities.find((entry) => entry.id === view.complexity)
+        .graphs[index].nodes.filter((node) => node.opens && document.querySelector(`${plan} [data-id="${node.id}"] tspan`)
+          .textContent !== `${node.label} → ${node.opens.join(', ')}`).map((node) => node.id), [plan, index]);
+      wrong.push(...await badGuards(plan), ...await crossedLocks(plan));
+      if (wrong.length) mislabelled.push(`${id} ${index + 1}: ${wrong.join()}`);
+    }
     const orange = await page.$$eval('#complexity-plan .new-guard .guard', (guards) => guards
       .map((guard) => getComputedStyle(guard).stroke));
     newGuards.push(...orange.map((stroke) => `${id} ${stroke}`));

@@ -73,9 +73,16 @@ def outcomes(**options) -> dict:
     return graph([A0, L1, [area('A1', outcome='success'), area('A2', outcome='fail')]], **options)
 
 
-GRAPHS = {
+def far_end_drop(side_lock) -> dict:
+    return graph([A0, L1, A1, lock('L2'), A2, lock('L3'), area('A3')], [key('K1', 'A3', added=True, opens=['side'])],
+                 side_lock=side_lock)
+
+
+# a complexity with variants has a list of drawings
+DRAWN = {
     'new-way': enclosing(),
-    'lock-moved-deeper': graph([A0, NEW_LOCK, NEW_AREA, lock('L2'), A2]),
+    # the moved lock's key stays in front, where it was
+    'lock-moved-deeper': graph([A0, NEW_LOCK, NEW_AREA, lock('L2'), A2], [key('K1', 'A0', opens=['L2'])]),
     'key-locked-away': enclosing(key('K1', 'A1')),
     'trapped-container': graph([A0, lock('L1', 'container', added=True), {**NEW_AREA, 'bait': True}],
                                [key('K1', 'A1', 'trigger', trap=True)]),
@@ -96,9 +103,8 @@ GRAPHS = {
                              side_lock=('A0', 'A2', 'guarded')),
     'return-shortcut': one_lock(key('K1', 'A0', opens=['L1']), key('K2', 'A1', added=True, opens=['side']),
                                 side_lock=('A0', 'A1')),
-    'far-end-drop': graph([A0, L1, A1, lock('L2'), A2, lock('L3'), area('A3')],
-                          [key('K1', 'A3', added=True, opens=['side'])],
-                          side_lock=('A3', 'A0', 'one_way')),
+    # the seed picks: a way open both ways, locked in the hub, or a one-way drop, locked in the deep area
+    'far-end-drop': [far_end_drop(('A0', 'A3')), far_end_drop(('A3', 'A0', 'one_way'))],
     # read from the middle: the key in A0 holds the shortcut to A1 open, and the new lock next to it wants it too.
     # Taking it leaves only the longer way to A1.
     'borrowed-key': graph([A1, lock('L1', 'open shortcut'), A0, lock('L2', 'new LOCK', added=True),
@@ -115,3 +121,4 @@ GRAPHS = {
     'branching-way': graph([A0, NEW_LOCK, [NEW_AREA, area('A2', added=True)]]),
     'guarded-approach': graph([A0, lock('L1', 'guarded LOCK', guarded=True, new_guard=True), A1], [key('K1', 'A0')]),
 }
+GRAPHS = {id: drawn if isinstance(drawn, list) else [drawn] for id, drawn in DRAWN.items()}

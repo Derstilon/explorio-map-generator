@@ -182,7 +182,7 @@ function placePassageTexts(content) {
   const paths = [...content.querySelectorAll('.plan-passage path')];
   const points = (path) => Array.from({ length: 101 }, (_, i) => path.getPointAtLength((path.getTotalLength() * i) / 100));
   const lines = paths.map(points);
-  const placed = [...content.querySelectorAll('text')].filter((text) => !text.closest('.plan-passage'));
+  const placed = [...content.querySelectorAll('text, .plan-lock')].filter((text) => !text.closest('.plan-passage'));
   const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
   paths.forEach((path, index) => {
     const text = path.nextSibling;
@@ -264,7 +264,6 @@ function drawCirclePlan(svg, graph, { lockLabels, keyLabels, sideLockName, prefi
   }
 
   svg.replaceChildren(defs, content);
-  placePassageTexts(content);
   // a lock on a way sits halfway along its curve, which has a length only once it is drawn
   const ways = [...content.querySelectorAll('.plan-way path')];
   passages.filter((edge) => edge.on_line).forEach(({ id, added, guarded, label }, index) => {
@@ -273,14 +272,30 @@ function drawCirclePlan(svg, graph, { lockLabels, keyLabels, sideLockName, prefi
     marker.append(textLines([label], 0, PLAN.lock + 18, 'middle'));
     content.append(marker);
   });
-  // a side lock has its diamond on its curve, near the end it stands at
+  // a side lock has its diamond on its curve, near the end it stands at, and well away from every other curve: one
+  // passing close by reads as running through the lock
+  const curves = [...content.querySelectorAll('.plan-passage path')].map((path) => ({ path,
+    points: Array.from({ length: 201 }, (_, i) => path.getPointAtLength((path.getTotalLength() * i) / 200)) }));
+  const spots = Array.from({ length: 81 }, (_, i) => 0.1 + i / 100).sort((a, b) => Math.abs(a - 0.2) - Math.abs(b - 0.2));
   for (const { id, added, guarded } of passages.filter((edge) => edge.mode === 'bypass' && !edge.on_line)) {
     const path = content.querySelector(`.plan-passage[data-id="${id}"] path`);
-    const { x, y } = path.getPointAtLength(path.getTotalLength() * 0.2);
+    const half = PLAN.lock + (guarded ? 7 : 0);
+    const others = [...content.querySelectorAll('.plan-area circle, .plan-key circle, text:not(.plan-passage text)')]
+      .map((other) => other.getBBox());
+    const free = ({ x, y }) => others.every((box) => x + half < box.x || x - half > box.x + box.width
+      || y + half < box.y || y - half > box.y + box.height);
+    const room = ({ x, y }) => Math.min(...curves.filter((curve) => curve.path !== path)
+      .flatMap((curve) => curve.points.map((point) => Math.abs(point.x - x) + Math.abs(point.y - y))));
+    const open = spots.map((spot) => path.getPointAtLength(path.getTotalLength() * spot)).filter(free)
+      .map((point) => ({ point, gap: room(point) }));
+    // the first spot with room to spare, or else the roomiest
+    const { x, y } = (open.find(({ gap }) => gap > 3 * half) || open.sort((a, b) => b.gap - a.gap)[0]).point;
     const diamond = lockMarker(id, x, added, guarded, y, named);
     delete diamond.dataset.id;
+    diamond.dataset.on = id;
     content.append(diamond);
   }
+  placePassageTexts(content);
   const box = content.getBBox();
   const pad = 10;
   svg.setAttribute('viewBox', `${box.x - pad} ${box.y - pad} ${box.width + 2 * pad} ${box.height + 2 * pad}`);

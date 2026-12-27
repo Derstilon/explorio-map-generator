@@ -270,7 +270,7 @@ function complexityRow(complexity) {
 function renderComplexity() {
   const complexity = view.complexities.find(({ id }) => id === view.complexity) || view.complexities[0];
   view.complexity = complexity.id;
-  const { name, group, status, play_pattern: pattern, productions, notes, graph } = complexity;
+  const { name, group, status, play_pattern: pattern, productions, notes, graphs } = complexity;
   document.querySelectorAll('#complexity-rows tr[data-id]').forEach((row) => {
     const selected = row.dataset.id === complexity.id;
     row.setAttribute('aria-selected', selected);
@@ -292,13 +292,19 @@ function renderComplexity() {
   }
   $('complexity-links').replaceChildren(...links);
   $('complexity-notes').replaceChildren(...notes.map((note) => element('li', note)));
-  drawCirclePlan($('complexity-plan'), graph, {
-    lockLabels: (node) => [node.label],
-    sideLockName: (id) => `side lock ${id}`,
-    keyLabels: (node) => [node.opens ? `${node.label} → ${node.opens.join(', ')}` : node.label],
-    prefix: 'complexity',
+  // a complexity with variants has a drawing for each, one above the other
+  ['complexity', 'complexity-2'].forEach((prefix, index) => {
+    const svg = $(prefix === 'complexity' ? 'complexity-plan' : 'complexity-plan-2');
+    svg.toggleAttribute('hidden', !graphs[index]);
+    if (!graphs[index]) return svg.replaceChildren();
+    drawCirclePlan(svg, graphs[index], {
+      lockLabels: (node) => [node.label],
+      sideLockName: (id) => `side lock ${id}`,
+      keyLabels: (node) => [node.opens ? `${node.label} → ${node.opens.join(', ')}` : node.label],
+      prefix,
+    });
+    svg.setAttribute('aria-label', `Schematic of ${name}${graphs.length > 1 ? `, variant ${index + 1}` : ''}`);
   });
-  $('complexity-plan').setAttribute('aria-label', `Schematic of ${name}`);
 }
 
 function moveComplexity(event) {

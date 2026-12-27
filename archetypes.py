@@ -21,7 +21,7 @@ DEFAULT_PATH = Path(__file__).parent / 'data' / 'archetypes.yaml'
 # Order of the values; entries in the data file are sorted by gate, then key usage, open mode, access, base state.
 KEY_USAGES = ('REUSABLE', 'CONSUMABLE')
 GATES = ('AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR')
-OPEN_MODES = ('PERMANENT', 'TEMPORARY')
+OPEN_MODES = ('BISTABLE', 'STABLE')
 ACCESSES = ('REQUIRED_OR_OPTIONAL', 'FAILABLE')
 BASE_STATES = ('CLOSED', 'OPEN')
 DIMENSIONS = {'key_usage': KEY_USAGES, 'gate': GATES, 'open_mode': OPEN_MODES, 'access': ACCESSES,
@@ -39,7 +39,7 @@ FILE_HEADER = """\
 #
 # id               stable slug, used in the code and the JSON export
 # combination      key_usage (REUSABLE, CONSUMABLE), gate (AND, OR, NAND, NOR, XOR, XNOR),
-#                  open_mode (PERMANENT, TEMPORARY), access (REQUIRED_OR_OPTIONAL, FAILABLE),
+#                  open_mode (BISTABLE, STABLE), access (REQUIRED_OR_OPTIONAL, FAILABLE),
 #                  base_state (CLOSED, OPEN)
 # name             archetype name; empty only for unusable cells
 # status           named (confirmed by the owner), proposed (waiting for the owner) or unusable

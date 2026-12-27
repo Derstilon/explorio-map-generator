@@ -28,7 +28,7 @@ failable area) is OPTIONAL and keeps its archetype.
 Edge modes besides `access` and `unlocks`: `returns` (a one-way way back from one area to another) and `secret` (a
 secret passage, added in both directions). A passage is found from inside: `found_from` names the area it is found
 in, so from outside it is no help to a player who was never there. Both are tagged `permanent` when the lock they lead
-around is temporary, so nothing left behind it is ever cut off. The two may look alike; a one-way way back is used
+around is stable (it shuts again), so nothing left behind it is ever cut off. The two may look alike; a one-way way back is used
 once (its entrance opens, crumbles and shuts).
 
 A `bypass` lock is a second way past something, with a `secret` key on the hard side and an ordinary key on the other.
@@ -168,13 +168,13 @@ def lock_in_front(G, match, gate, state, mode):
 
 
 def chest(G, rng, match):
-    area, lock, _, _ = lock_in_front(G, match, LogicGate.AND, LockState.CLOSED, OpenMode.PERMANENT)
+    area, lock, _, _ = lock_in_front(G, match, LogicGate.AND, LockState.CLOSED, OpenMode.BISTABLE)
     Key.add_new_key(G, C, PRIMARY, lock, area)
 
 
 def trapped_chest(G, rng, match):
     """A chest around a trap key: opening the chest sets the trigger off."""
-    area, lock, behind, _ = lock_in_front(G, match, LogicGate.AND, LockState.CLOSED, OpenMode.PERMANENT)
+    area, lock, behind, _ = lock_in_front(G, match, LogicGate.AND, LockState.CLOSED, OpenMode.BISTABLE)
     G.nodes[lock]['trapped'] = True
     G.nodes[behind]['bait'] = True
     # nobody has to open this chest, wherever it stands
@@ -183,13 +183,13 @@ def trapped_chest(G, rng, match):
 
 
 def gate(G, rng, match):
-    area, lock, behind, _ = lock_in_front(G, match, LogicGate.OR, LockState.CLOSED, OpenMode.TEMPORARY)
+    area, lock, behind, _ = lock_in_front(G, match, LogicGate.OR, LockState.CLOSED, OpenMode.STABLE)
     Key.add_new_key(G, R, PRIMARY, lock, area)
     Key.add_new_key(G, R, PRIMARY, lock, behind)
 
 
 def decision(G, rng, match):
-    area, lock, _, _ = lock_in_front(G, match, LogicGate.OR, LockState.CLOSED, OpenMode.PERMANENT)
+    area, lock, _, _ = lock_in_front(G, match, LogicGate.OR, LockState.CLOSED, OpenMode.BISTABLE)
     Key.add_new_key(G, R, CLUE, lock, area)
     choices = 2 if G.nodes[lock]['access_mode'] == REQUIRED else 1  # where the player has to pass, there is a choice
     for _ in range(choices):
@@ -198,7 +198,7 @@ def decision(G, rng, match):
 
 def ambush(G, rng, match):
     area = match['area']
-    lock = add_lock(G, area, LogicGate.XOR, LockState.OPEN, OpenMode.TEMPORARY, OPTIONAL)
+    lock = add_lock(G, area, LogicGate.XOR, LockState.OPEN, OpenMode.STABLE, OPTIONAL)
     behind = Access.add_new_access(G, lock, OPTIONAL)
     # this key reopens the way after the fight; what holds it open on entry and shuts it is not part of the graph
     G.nodes[Key.add_new_key(G, C, PRIMARY, lock, behind, OPTIONAL)]['guarded'] = True
@@ -207,7 +207,7 @@ def ambush(G, rng, match):
 
 def tripwire(G, rng, match):
     area = match['area']
-    lock = add_lock(G, area, LogicGate.NOR, LockState.OPEN, OpenMode.PERMANENT, FAILABLE)
+    lock = add_lock(G, area, LogicGate.NOR, LockState.OPEN, OpenMode.BISTABLE, FAILABLE)
     behind = Access.add_new_access(G, lock, FAILABLE)
     add_trap_key(G, C, lock, area, OPTIONAL)
     add_return(G, behind, area)
@@ -215,7 +215,7 @@ def tripwire(G, rng, match):
 
 def tool_assist(G, rng, match):
     area = match['area']
-    lock = add_lock(G, area, LogicGate.OR, LockState.CLOSED, OpenMode.TEMPORARY, FAILABLE)
+    lock = add_lock(G, area, LogicGate.OR, LockState.CLOSED, OpenMode.STABLE, FAILABLE)
     behind = Access.add_new_access(G, lock, FAILABLE)
     Key.add_new_key(G, C, PRIMARY, lock, area, OPTIONAL)
     Key.add_new_key(G, C, SPARE, lock, behind)  # the way back
@@ -234,7 +234,7 @@ def two_outcomes(G, area, lock, first: tuple, second: tuple) -> list:
 def permanence(G, behind) -> dict:
     """Edge attributes of a way out of the area behind a lock: `permanent` when the lock can shut again."""
     locks = [lock for lock in G.predecessors(behind) if G.nodes[lock]['type'] == 'lock']
-    return {'permanent': True} if any(G.nodes[lock]['open_mode'] == OpenMode.TEMPORARY for lock in locks) else {}
+    return {'permanent': True} if any(G.nodes[lock]['open_mode'] == OpenMode.STABLE for lock in locks) else {}
 
 
 def add_return(G, behind, area):
@@ -284,7 +284,7 @@ SAFE_AREA_PASSAGE = passage_pattern(access_mode=not_failable)
 
 def add_sequence_lock(G, area, success_access, key_access) -> tuple:
     """An AND lock with a trap key in front of a fail area and a success area. Returns (fail, success)."""
-    lock = add_lock(G, area, LogicGate.AND, LockState.CLOSED, OpenMode.PERMANENT, FAILABLE)
+    lock = add_lock(G, area, LogicGate.AND, LockState.CLOSED, OpenMode.BISTABLE, FAILABLE)
     Key.add_new_key(G, C, PRIMARY, lock, area, key_access)
     add_trap_key(G, C, lock, area, key_access)
     return tuple(two_outcomes(G, area, lock, ('fail', FAILABLE), ('success', success_access)))
@@ -292,7 +292,7 @@ def add_sequence_lock(G, area, success_access, key_access) -> tuple:
 
 def add_bypass(G, outer, inner, secret_side):
     """A second way from `outer` to `inner`, through a lock with a key on each side; the one on secret_side is hidden."""
-    lock = add_lock(G, outer, LogicGate.OR, LockState.CLOSED, OpenMode.PERMANENT, OPTIONAL)
+    lock = add_lock(G, outer, LogicGate.OR, LockState.CLOSED, OpenMode.BISTABLE, OPTIONAL)
     G.nodes[lock]['bypass'] = True
     G.add_edge(lock, inner, mode='access', weight=.5)
     for side in (outer, inner):
@@ -346,7 +346,7 @@ def add_choice_of_two(G, area, mode, usage) -> tuple:
 def quick_choice(G, rng, match):
     """A wrong pick costs a trip through the fail area and can be tried again, so the keys are never used up."""
     area = match['area']
-    fail, success = add_choice_of_two(G, area, OpenMode.TEMPORARY, R)
+    fail, success = add_choice_of_two(G, area, OpenMode.STABLE, R)
     move(G, match['goal'], area, success)
     add_return(G, fail, area)
     add_return(G, success, area)  # the lock shuts again behind the player
@@ -355,7 +355,7 @@ def quick_choice(G, rng, match):
 def cipher(G, rng, match):
     """A wrong pick seals the lock for good, and the fail area leads on to the success area the long way."""
     area = match['area']
-    fail, success = add_choice_of_two(G, area, OpenMode.PERMANENT, C)
+    fail, success = add_choice_of_two(G, area, OpenMode.BISTABLE, C)
     [lock] = G.predecessors(success)
     G.nodes[Key.add_new_key(G, R, CLUE, lock, area, OPTIONAL)]['anchored'] = True  # one attempt, so no blind pick
     move(G, match['goal'], area, success)
@@ -365,7 +365,7 @@ def cipher(G, rng, match):
 def gambit(G, rng, match):
     area = match['area']
     access = G.nodes[area]['access_mode']
-    lock = add_lock(G, area, LogicGate.OR, LockState.CLOSED, OpenMode.PERMANENT, FAILABLE)
+    lock = add_lock(G, area, LogicGate.OR, LockState.CLOSED, OpenMode.BISTABLE, FAILABLE)
     Key.add_new_key(G, C, PRIMARY, lock, area, access)
     Key.add_new_key(G, C, SPARE, lock, area, access)
     two_outcomes(G, area, lock, ('choice', FAILABLE), ('choice', FAILABLE))
@@ -373,7 +373,7 @@ def gambit(G, rng, match):
 
 def death_trap(G, rng, match):
     area = match['area']
-    lock = add_lock(G, area, LogicGate.NOR, LockState.CLOSED, OpenMode.TEMPORARY, FAILABLE)
+    lock = add_lock(G, area, LogicGate.NOR, LockState.CLOSED, OpenMode.STABLE, FAILABLE)
     add_trap_key(G, R, lock, area, OPTIONAL)
     Key.add_new_key(G, R, CLUE, lock, area, OPTIONAL)
     _, fail = two_outcomes(G, area, lock, ('success', OPTIONAL), ('fail', FAILABLE))
@@ -471,9 +471,9 @@ def failable_passage_pattern() -> nx.DiGraph:
 
 
 def far_spare_pattern() -> nx.DiGraph:
-    """A failable temporary lock with a spare key behind it (Tool assist)."""
+    """A failable stable lock with a spare key behind it (Tool assist)."""
     pattern = failable_passage_pattern()
-    pattern.nodes['lock'].update(open_mode=OpenMode.TEMPORARY, logic_gate=LogicGate.OR)
+    pattern.nodes['lock'].update(open_mode=OpenMode.STABLE, logic_gate=LogicGate.OR)
     pattern.add_node('spare', type='key', key_type=SPARE)
     pattern.add_edge('behind', 'spare', mode='access')
     pattern.add_edge('spare', 'lock', mode='unlocks')
@@ -550,7 +550,7 @@ def beside_a_key(G, match):
 def is_tripwire_trigger(G, match):
     lock = G.nodes[G.nodes[match['key']]['lock']]
     return (lock['logic_gate'], lock['lock_state'], lock['open_mode']) == (LogicGate.NOR, LockState.OPEN,
-                                                                          OpenMode.PERMANENT)
+                                                                          OpenMode.BISTABLE)
 
 
 def both(first, second):
@@ -579,7 +579,7 @@ PRODUCTION_LIST = [
     Production('P1c', '1', 'spread', 'Chest: put an existing key behind a new AND lock', AREA_KEY, chest),
     Production('P1m', '1', 'filler', 'Trapped chest: put a Tripwire trigger inside a chest, with a clue; opening the '
                'chest sets the trigger off', TRIGGER_KEY, trapped_chest, both(is_tripwire_trigger, beside_a_key)),
-    Production('P2a', '2', 'filler', 'Gate: a temporary OR lock with a reusable key on each side, new area',
+    Production('P2a', '2', 'filler', 'Gate: a stable OR lock with a reusable key on each side, new area',
                ANY_AREA, gate),
     Production('P2b', '2', 'filler', 'Gate: put an existing closed lock behind a gate', MOVABLE_LOCK, gate),
     Production('P2c', '2', 'filler', 'Gate: put an existing key behind a gate', AREA_KEY, gate),
@@ -598,7 +598,7 @@ PRODUCTION_LIST = [
                SAFE_AREA_PASSAGE, ambush),
     Production('P5', '5', 'filler', 'Tripwire: an open failable NOR lock with a trap key beside another key; '
                'the area behind returns to the area before it', SAFE_AREA, tripwire, beside_a_key),
-    Production('P6', '6', 'filler', 'Tool assist: a failable temporary OR lock with a consumable key in front and a spare behind',
+    Production('P6', '6', 'filler', 'Tool assist: a failable stable OR lock with a consumable key in front and a spare behind',
                SAFE_AREA, tool_assist),
     Production('P7a', '7a', 'objective', 'Sequence lock: the goal moves behind a failable lock with a trap key, '
                'into its success area; the fail area leads there too, the long way', SAFE_AREA_WITH_GOAL,

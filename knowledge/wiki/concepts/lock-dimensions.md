@@ -35,8 +35,8 @@ Detailed reading per gate: [[wiki/concepts/lock-logic-gates|Lock logic gates]].
 
 | Sheet | Doc | Code (`OpenMode`) | Meaning |
 |---|---|---|---|
-| Permanent | PERM | `PERMANENT` | once open, stays open (or once closed, stays closed) |
-| Temporary | TEMP | `TEMPORARY` | state reverts: timers, pressure plates, toggles |
+| Permanent | PERM | `BISTABLE` | once changed, stays changed: it holds either state |
+| Temporary | TEMP | `STABLE` | rests in its starting state and returns to it: timers, pressure plates, toggles |
 | – | – | `DUNGEON` | only on seed lock `L0` |
 
 ## Access mode

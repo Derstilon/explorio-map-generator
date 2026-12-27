@@ -20,8 +20,8 @@ const DIMENSIONS = {
   open_mode: {
     name: 'Mode',
     values: {
-      PERMANENT: 'Permanent: once the lock changes, it stays that way.',
-      TEMPORARY: 'Temporary: the change lasts for a while or can be undone.',
+      BISTABLE: 'Bistable: once the lock changes, it stays that way.',
+      STABLE: 'Stable: the lock returns to its starting state when its keys stop being active.',
     },
   },
   access: {
@@ -53,7 +53,7 @@ const FACETS = {
 };
 const COLUMN_FACETS = Object.keys(FACETS).filter((facet) => facet !== 'shape');
 const VALUE_LABELS = {
-  REUSABLE: 'Reusable', CONSUMABLE: 'Consumable', PERMANENT: 'Permanent', TEMPORARY: 'Temporary',
+  REUSABLE: 'Reusable', CONSUMABLE: 'Consumable', BISTABLE: 'Bistable', STABLE: 'Stable',
   REQUIRED_OR_OPTIONAL: 'Req/Opt', FAILABLE: 'Failable', CLOSED: 'Closed', OPEN: 'Open',
   ...Object.fromEntries(Object.entries(SHAPES).map(([shape, [name]]) => [shape, name])),
   // a single graph's tag also names its connections (graph_shape); the groups don't

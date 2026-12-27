@@ -112,7 +112,7 @@
   group: extend
   status: implemented
   play_pattern: The way back changes from a tool left behind the lock to a secret passage, which also leads in.
-  only_for: 'a failable temporary OR lock with a spare tool behind it'
+  only_for: 'a failable stable OR lock with a spare tool behind it'
   productions: [P9c]
   archetypes: [tool-assist]
 - id: passage-instead-of-way-back

@@ -26,7 +26,7 @@ DEFAULT_OUTPUT = ROOT / 'data/archetypes.yaml'
 SHEET_VALUES = {
     'key_usage': {'Reuseable': 'REUSABLE', 'Reusable': 'REUSABLE', 'Consumable': 'CONSUMABLE'},
     'gate': {gate: gate for gate in ('AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR')},
-    'open_mode': {'Permanent': 'PERMANENT', 'Temporary': 'TEMPORARY'},
+    'open_mode': {'Permanent': 'BISTABLE', 'Temporary': 'STABLE'},
     'access': {'Required/Optional': 'REQUIRED_OR_OPTIONAL', 'Failable': 'FAILABLE'},
     'base_state': {'Closed': 'CLOSED', 'Open': 'OPEN'},
 }

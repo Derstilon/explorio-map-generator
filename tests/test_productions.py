@@ -355,7 +355,7 @@ def test_objective_moves_the_goal_into_its_success_area_which_the_fail_area_lead
     assert access_parent(G, bypass) == [fail] and access_children(G, bypass) == [success]
     keys = {access_parent(G, key)[0]: G.nodes[key].get('secret', False) for key in G.nodes[bypass]['keys']}
     assert keys == {fail: False, success: True}
-    assert (G.nodes[bypass]['lock_state'], G.nodes[bypass]['open_mode']) == (LockState.CLOSED, OpenMode.PERMANENT)
+    assert (G.nodes[bypass]['lock_state'], G.nodes[bypass]['open_mode']) == (LockState.CLOSED, OpenMode.BISTABLE)
     assert {G.nodes[key]['reusability'] for key in G.nodes[bypass]['keys']} == {Reusability.REUSABLE}
     [main] = [lock for lock in locks if lock != bypass]
     assert {G.nodes[key]['access_mode'] for key in G.nodes[main]['keys']} == {AccessMode.FAILABLE}
@@ -714,7 +714,7 @@ def test_a_secret_lock_stays_open_and_its_keys_are_never_used_up():
     G, _ = graph_with_passage()
     assert PRODUCTIONS['P10'].apply(G, Random(0))
     [lock] = [node for node, data in G.nodes(data=True) if data.get('bypass')]
-    assert G.nodes[lock]['open_mode'] == OpenMode.PERMANENT
+    assert G.nodes[lock]['open_mode'] == OpenMode.BISTABLE
     assert {G.nodes[key]['reusability'] for key in G.nodes[lock]['keys']} == {Reusability.REUSABLE}
 
 

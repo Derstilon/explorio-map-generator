@@ -51,7 +51,7 @@ def test_every_archetype_a_production_creates_is_described(catalogue):
 def test_value_names_match_the_code_enums():
     assert set(archetypes.KEY_USAGES) == {Reusability.REUSABLE.name, Reusability.CONSUMABLE.name}
     assert set(archetypes.GATES) == {gate.name for gate in LogicGate}
-    assert set(archetypes.OPEN_MODES) == {OpenMode.PERMANENT.name, OpenMode.TEMPORARY.name}
+    assert set(archetypes.OPEN_MODES) == {OpenMode.BISTABLE.name, OpenMode.STABLE.name}
     assert set(archetypes.BASE_STATES) == {state.name for state in LockState}
 
 
@@ -97,23 +97,23 @@ def test_validation_message_names_the_entry(entries):
 
 
 @pytest.mark.parametrize('combination, archetype_id', [
-    (('CONSUMABLE', 'AND', 'PERMANENT', 'REQUIRED', 'CLOSED'), 'locked-chest'),  # LP 1
-    (('REUSABLE', 'OR', 'TEMPORARY', 'OPTIONAL', 'CLOSED'), 'gate-lock'),  # LP 50
-    (('CONSUMABLE', 'XOR', 'TEMPORARY', 'REQUIRED', 'OPEN'), 'ambush-at-the-gate'),  # LP 73
-    (('REUSABLE', 'NOR', 'TEMPORARY', 'FAILABLE', 'CLOSED'), 'death-trap'),  # LP 38
+    (('CONSUMABLE', 'AND', 'BISTABLE', 'REQUIRED', 'CLOSED'), 'locked-chest'),  # LP 1
+    (('REUSABLE', 'OR', 'STABLE', 'OPTIONAL', 'CLOSED'), 'gate-lock'),  # LP 50
+    (('CONSUMABLE', 'XOR', 'STABLE', 'REQUIRED', 'OPEN'), 'ambush-at-the-gate'),  # LP 73
+    (('REUSABLE', 'NOR', 'STABLE', 'FAILABLE', 'CLOSED'), 'death-trap'),  # LP 38
 ])
 def test_lookup_by_combination(catalogue, combination, archetype_id):
     assert catalogue.lookup(*combination).id == archetype_id
 
 
 def test_lookup_treats_required_and_optional_the_same(catalogue):
-    required = catalogue.lookup('CONSUMABLE', 'AND', 'PERMANENT', AccessMode.REQUIRED.name, 'CLOSED')
-    optional = catalogue.lookup('CONSUMABLE', 'AND', 'PERMANENT', AccessMode.OPTIONAL.name, 'CLOSED')
+    required = catalogue.lookup('CONSUMABLE', 'AND', 'BISTABLE', AccessMode.REQUIRED.name, 'CLOSED')
+    optional = catalogue.lookup('CONSUMABLE', 'AND', 'BISTABLE', AccessMode.OPTIONAL.name, 'CLOSED')
     assert required is optional
     assert required.combination[3] == 'REQUIRED_OR_OPTIONAL'
 
 
-def lock_with_keys(*reusabilities_and_types, gate=LogicGate.AND, open_mode=OpenMode.PERMANENT):
+def lock_with_keys(*reusabilities_and_types, gate=LogicGate.AND, open_mode=OpenMode.BISTABLE):
     G = base_graph()
     lock = Lock.add_new_lock(G, gate, LockState.CLOSED, open_mode, AccessMode.REQUIRED, 'A0')
     for reusability, key_type in reusabilities_and_types:
@@ -148,7 +148,7 @@ def test_tagging_warns_once_for_an_unusable_combination(entries, caplog):
         archetypes.tag_locks(catalogue, G)
     assert G.nodes[lock]['archetype'] == 'locked-chest'
     assert [record.getMessage() for record in caplog.records] == [
-        f'lock {lock} has the unusable combination CONSUMABLE · AND · PERMANENT · REQUIRED_OR_OPTIONAL · CLOSED: '
+        f'lock {lock} has the unusable combination CONSUMABLE · AND · BISTABLE · REQUIRED_OR_OPTIONAL · CLOSED: '
         'test reason']
 
 

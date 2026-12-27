@@ -299,7 +299,7 @@ async function download(page, buttonId) {
   check('archetypes: without grouping or sorting the list is in matrix order',
     (await rowNames()) === all.map((archetype) => archetype.name).join());
   const columnOrders = {
-    gate: ['AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR'], key_usage: ['Reusable', 'Consumable'], open_mode: ['Permanent', 'Temporary'],
+    gate: ['AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR'], key_usage: ['Reusable', 'Consumable'], open_mode: ['Bistable', 'Stable'],
     access: ['Req/Opt', 'Failable'], base_state: ['Closed', 'Open'], status: ['named', 'proposed'],
     production: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7a', 'P7b', 'P7c', 'P12a', 'P12b', 'unused'],
   };
@@ -358,7 +358,7 @@ async function download(page, buttonId) {
     lock: [...document.querySelectorAll('#plan .plan-lock tspan')].map((line) => line.textContent).join(' / '),
   }));
   check('archetypes: the detail shows the pattern and use cases, and the plan of a created one',
-    detail.markers === '2,1,2' && detail.lock === 'LOCK OR / starts closed / temporary / req/opt'
+    detail.markers === '2,1,2' && detail.lock === 'LOCK OR / starts closed / stable / req/opt'
     && (await page.isHidden('#no-graph')) && text.includes('Set every input alike') && text.includes('lighting the beam'), `${detail.markers} ${detail.lock}`);
   await page.evaluate(() => select('gate-lock'));
   const shownText = await page.evaluate(() => {
@@ -453,7 +453,7 @@ async function download(page, buttonId) {
     visited.push(await selectedIndex());
   }
   check('archetypes: End, ArrowUp and Home move the selection', visited.join() === '95,94,0', visited.join());
-  await page.click('#filters button[data-value="TEMPORARY"]');
+  await page.click('#filters button[data-value="STABLE"]');
   await page.check('#hide-unused');
   await page.uncheck('#group');
   await page.click('#columns th[data-column="name"] button');

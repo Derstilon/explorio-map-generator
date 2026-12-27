@@ -21,8 +21,8 @@ class LockState(Enum):
         return self.name
 
 class OpenMode(Enum):
-    TEMPORARY = 1
-    PERMANENT = 2
+    STABLE = 1
+    BISTABLE = 2
     DUNGEON = 3
     def __str__(self):
         return self.name

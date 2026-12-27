@@ -36,6 +36,8 @@ front of:
 - **b** – an existing closed lock,
 - **c** – an existing key to a closed lock.
 
+PERM in the rows below is bistable in the code and the archetype list, and TEMP is stable (renamed 2026-12-27).
+
 | # | Name | New lock | New keys | Effect | Sheet row | Code |
 |---|---|---|---|---|---|---|
 | 1 | Chest | AND · CLOSED · PERM · keys 1 | 1 consumable primary | put a node behind a chest-like lock | LP 1 Locked Chest | 1b ≈ `L2`, 1c ≈ `L1` |
@@ -49,6 +51,26 @@ front of:
 | 7c | Death trap | NOR · CLOSED · TEMP · FAILABLE | reusable clue | failure drops the player into a fail area with a way back | LP 38 | – |
 | 8 | Complexity increase | (any lock with < 3 keys, failable only if its keys are traps) | +1 key | adds a key to an existing puzzle lock | – | – |
 | 9 | Failure decrease | – | – | adds a **secret** edge from the area before a failable lock to the area behind it | – | – |
+| 13 | Advanced puzzle | AND · CLOSED · bistable · keys 2 | 2 reusable | a puzzle set once, then open for good | Advanced Puzzle | `P13` |
+| 14 | Borrowed support | AND · OPEN · bistable · OPTIONAL | 2 reusable supports | a shortcut held by supports, with a longer way beside it | Borrowed Support | `P14` |
+| 15 | Legendary quest | AND · CLOSED · bistable · FAILABLE | 2 reusable pieces + a fake (trap key) | a set quest with a fake piece | Legendary Quest | `P15` |
+| 16 | Fragile balance | AND · OPEN · bistable · FAILABLE | 2 reusable | an open path lost for good when disturbed | Fragile Balance | `P16` |
+| 17 | Broken cycle | AND · CLOSED · stable | 2 reusable links | works while the links stay, shuts again | Broken Cycle | `P17` |
+| 18 | Maintained passage | AND · OPEN · stable · OPTIONAL | 2 reusable | an open shortcut kept up, with a longer way beside it | Maintained Passage | `P18` |
+| 19 | Parkour | AND · CLOSED · stable · FAILABLE | 2 reusable triggers | a course open for a moment | Parkour | `P19` |
+| 19t | Parkour, timed | as 19 | as 19 | the lock and its inputs are `anchored`: they stay together | same archetype | `P19t` |
+| 20 | Juggling act | AND · OPEN · stable · FAILABLE | 2 reusable | inputs held to keep the way open | Juggling Act | `P20` |
+| 20t | Juggling act, timed | as 20 | as 20 | the lock and its inputs are `anchored`: they stay together | same archetype | `P20t` |
+| 21 | Toll path | AND · OPEN · bistable · OPTIONAL | 2 consumable payments | a paid shortcut, with a longer way beside it | Toll Path | `P21` |
+| 22 | Burning bridges | AND · OPEN · bistable · FAILABLE | 2 consumable, beside the lock | a path saved or lost for good | Burning bridges | `P22` |
+| 22t | Burning bridges, timed | as 22 | as 22 | the lock and its inputs are `anchored`: they stay together | same archetype | `P22t` |
+| 23 | Recharge lock | AND · CLOSED · stable | 2 consumable | opens for a while, then needs a new set | Recharge Lock | `P23` |
+| 24 | Ebbing passage | AND · OPEN · stable · OPTIONAL | 2 consumable, a refill behind | an open shortcut that ebbs shut, with a longer way beside it | Ebbing Passage (was Fuelled Passage) | `P24` |
+| 24t | Ebbing passage, timed | as 24 | as 24 | the lock and its inputs are `anchored`: they stay together | same archetype | `P24t` |
+| 25 | Timed offering | AND · CLOSED · stable · FAILABLE | 2 consumable, a refill in the fail area | a short window; a miss can be made good | Timed Offering | `P25` |
+| 25t | Timed offering, timed | as 25 | as 25 | the lock and its inputs are `anchored`: they stay together | same archetype | `P25t` |
+| 26 | Race the fuel | AND · OPEN · stable · FAILABLE | 2 consumable, a refill in the fail area | fuel spent while crossing | Race the Fuel | `P26` |
+| 26t | Race the fuel, timed | as 26 | as 26 | the lock and its inputs are `anchored`: they stay together | same archetype | `P26t` |
 
 Productions 8 and 9 are meta-rules: they tune difficulty and recoverability
 instead of adding a new archetype.

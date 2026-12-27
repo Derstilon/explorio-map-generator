@@ -15,9 +15,14 @@ Newest completed operations appear first.
 
 Navigation: [[index|Wiki index]] · [[overview|Vault overview]] · [[hot|Recent context]]
 
+## [2026-12-27] save | AND gate archetype plan, round 1 of the self review
+
+- Timed twins (P19t, P20t, P22t, P24t, P25t, P26t), longer way beside the shortcuts, refills, a way back from every outcome area, and the reading of "active" for open locks. See the plan page.
+
 ## [2026-12-27] save | AND gate archetype plan
 
-- New page [[wiki/concepts/and-gate-archetype-plan|AND gate archetype plan]]: proposals only, owner decisions pending.
+- New page [[wiki/concepts/and-gate-archetype-plan|AND gate archetype plan]].
+- Open modes renamed: permanent is bistable, temporary is stable. The 14 AND cells without a production got entries and productions P13 to P26 (issue #33).
 
 ## [2026-12-26] save | Proposed: spent key, skipping and intent
 

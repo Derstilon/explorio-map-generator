@@ -33,6 +33,8 @@ lists the gate per row.
 | XOR | exactly one of the inputs; choices exclude each other | Cipher, Two state obstacle, Monster Assist, Ambush at the Gate |
 | XNOR | all or nothing; consistent state | Infiltration (full stealth or kill everyone) |
 
+A spare key (a refill) makes up for a spent input and is no input of its gate: it is never counted among the active inputs.
+
 ## Reading by count of active inputs (proposal)
 
 For more than two inputs the boolean names are ambiguous (XOR could mean parity

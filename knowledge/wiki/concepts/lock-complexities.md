@@ -49,7 +49,7 @@ of three already set in the chest.
 
 - When the lock needs no other key, it is already open. It looks like an Ambush
   or Tripwire doorway, so the player is wary where there is nothing to fear.
-- Only for permanent locks that cannot be failed, with an AND or OR gate.
+- Only for bistable locks that cannot be failed, with an AND or OR gate.
 - To build it: the lock keeps its archetype (which is worked out from the start
   state today), and it takes no more keys.
 

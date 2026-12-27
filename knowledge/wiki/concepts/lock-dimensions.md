@@ -39,6 +39,11 @@ Detailed reading per gate: [[wiki/concepts/lock-logic-gates|Lock logic gates]].
 | Temporary | TEMP | `STABLE` | rests in its starting state and returns to it: timers, pressure plates, toggles |
 | – | – | `DUNGEON` | only on seed lock `L0` |
 
+An input is **active** while it is in place (held, supplied, paid). An open AND lock starts with every input in place, so
+it starts open and, alone, is scenery: it matters once something takes an input away (a borrowed key) or the situation
+lets it lapse. Reusable inputs are physical things in place (capacitors finishing a wire); for consumable inputs "in place"
+means supplied or promised.
+
 ## Access mode
 
 | Sheet | Doc | Code (`Importance`) | Meaning |

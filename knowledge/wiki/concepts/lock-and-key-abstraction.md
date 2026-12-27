@@ -72,7 +72,7 @@ Each lock and key carries attributes; see
 ## Design consequences
 
 - Logic gates let one lock express puzzles, traps and choices, not only "has key".
-- Failable access and temporary open mode create states the player can lose;
+- Failable access and stable open mode create states the player can lose;
   the grammar must keep the dungeon solvable (see
   [[wiki/entities/production-catalogue|Production 9 – Failure decrease]]).
 - Keys that are enemies or environment effects need the later population stage

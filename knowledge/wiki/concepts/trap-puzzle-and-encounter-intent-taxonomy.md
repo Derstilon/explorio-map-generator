@@ -74,10 +74,10 @@ hard, good loot; most deities penalise attacking them) is a special camp.
 | Deter, *Illusion trap* (fake boulder, fake burnt bridge, fake seal) | – | a **false lock**: looks closed but is open; no sheet cell models it |
 | *Obvious trap* (visible trap hides the real one) | Death Trap (LP 38) | the visible part is a decoy clue |
 | *Trapped lock* (snake/skull-shaped lock spawns a creature) | Alarm | opening is free but has a cost |
-| *Timer trap* (hourglass, flooding, crushing wall, falling floor, bullet hell) | Parkour (LP 6), Tool assist (LP 55) | temporary + failable; a **fake-out timer** variant opens nothing special and can be restarted |
-| *Decision puzzle* (two obstacles, permanent choice, runes hint the challenge type) | Production 3 Decision / Pick your poison (LP 49) | runes = clue key |
+| *Timer trap* (hourglass, flooding, crushing wall, falling floor, bullet hell) | Parkour (LP 6), Tool assist (LP 55) | stable + failable; a **fake-out timer** variant opens nothing special and can be restarted |
+| *Decision puzzle* (two obstacles, bistable choice, runes hint the challenge type) | Production 3 Decision / Pick your poison (LP 49) | runes = clue key |
 | *Key clue* (key's art or note holds the puzzle answer) | – | one item is both primary key and clue: AND of key + clue |
-| Trial of the worthy | Advanced Puzzle (LP 0) | required, permanent |
+| Trial of the worthy | Advanced Puzzle (LP 0) | required, bistable |
 | Environmental obstacle, *Monster handling*, *Rubble* | Broken Cycle (LP 2), Monster Assist (LP 78), unnamed LP 48 | see [[wiki/concepts/key-burden-and-compound-puzzles|Key burden and compound puzzles]] |
 | *Deadly hazard* (gas vents: steam, caustic, poison, explosive, confusion, paralytic; barrels of acid, flammables, scent) | Death Trap | scent fluids lure critters or orcs: a trap that makes an encounter |
 

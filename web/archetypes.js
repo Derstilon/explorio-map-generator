@@ -329,6 +329,7 @@ function buildComplexities() {
     legendItem('access', COLORS.added.border, 'tinted: what the complexity adds', COLORS.added.fill),
     legendItem('lock', COLORS.lock.border, 'lock; with more than one, its id is inside and keys point to it (key → L2)', COLORS.lock.fill),
     legendItem('key', COLORS.key.border, 'key, in the area it lies in', COLORS.key.fill),
+    legendItem('key clue', COLORS.added.fill, 'a key that became a clue', COLORS.key.fill),
     legendItem('key guarded', COLORS.guard, 'guarded: dangerous to get to, never moved deeper; orange where the guard is added', COLORS.key.fill),
   );
   document.querySelectorAll('#tabs button').forEach((button) => button.addEventListener('click', () => {

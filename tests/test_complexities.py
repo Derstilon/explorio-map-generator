@@ -210,7 +210,7 @@ def test_a_broken_entry_is_rejected(change, message):
 def test_every_complexity_has_a_graph_that_marks_what_it_adds():
     assert set(GRAPHS) == set(COMPLEXITIES)
     for id, graph in DRAWINGS:
-        marks = ('added', 'new_end', 'new_guard')
+        marks = ('added', 'new_end', 'new_guard', 'changed')
         assert any(item.get(mark) for item in graph['nodes'] + graph['edges'] for mark in marks), id
         ids = {node['id'] for node in graph['nodes']}
         assert len(ids) == len(graph['nodes']), id
@@ -270,3 +270,10 @@ def test_far_end_drop_is_drawn_both_ways():
     hubs = [next(edge['source'] for edge in drawn['edges'] if edge['target'] == node['id'] and edge['mode'] == 'access')
             for drawn, [node] in zip(GRAPHS['far-end-drop'], locks)]
     assert hubs == ['A0', 'A3']
+
+
+def test_the_guarded_and_the_spent_key_were_there_already():
+    [guarded] = [node for node in GRAPHS['guarded-key'][0]['nodes'] if node['type'] == 'key']
+    assert guarded['guarded'] and guarded['new_guard'] and not guarded.get('added')
+    [spent] = [node for node in GRAPHS['spent-key'][0]['nodes'] if node.get('changed')]
+    assert spent['key_type'] == 'CLUE' and not spent.get('added')

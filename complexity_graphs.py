@@ -1,8 +1,8 @@
 """Schematic graphs of the complexities for the archetype view, in the JSON shape of story_export.py.
 
-They illustrate the idea and are not built by the productions: a new lock comes without its keys, and `added` marks
-what the complexity adds (`new_guard`: only the guard
-around an existing lock is new). Areas read left to right: `A0 > L1 > A1` is a lock in A0 that opens to A1.
+They illustrate the idea and are not built by the productions: a new lock comes without its keys, and `added` marks what
+the complexity adds. What was there already and is only changed carries `new_guard` (the guard around a lock or key is
+new) or `changed` (a key that became a clue). Areas read left to right: `A0 > L1 > A1` is a lock in A0 that opens to A1.
 """
 
 
@@ -89,8 +89,8 @@ DRAWN = {
     'passage-moved-deeper': graph([A0, L1, A1, *BEYOND], passages=[('secret', 'A2', 'A0', False)]),
     'one-more-key': one_lock(key('K1', 'A0'), key('K2', 'A0', 'one more key', added=True)),
     'added-clue': one_lock(key('K1', 'A0'), key('K2', 'A0', 'clue', key_type='CLUE', added=True)),
-    'spent-key': one_lock(key('K1', 'A0'), key('K2', 'A0', 'spent key', key_type='CLUE', added=True)),
-    'guarded-key': one_lock(key('K1', 'A0', 'guarded key', added=True, guarded=True)),
+    'spent-key': one_lock(key('K1', 'A0'), key('K2', 'A0', 'spent key', key_type='CLUE', changed=True)),
+    'guarded-key': one_lock(key('K1', 'A0', 'guarded key', guarded=True, new_guard=True)),
     'secret-passage-around-a-lock': one_lock(passages=[('secret', 'A0', 'A1', True)]),
     'side-lock-instead-of-passage': one_lock(key('K1', 'A1', added=True, opens=['side']),
                                              side_lock=('A0', 'A1', 'on_line')),

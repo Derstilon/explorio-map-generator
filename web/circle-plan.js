@@ -8,7 +8,7 @@
 
 const PLAN = {
   front: 110, behind: 90, behindEmpty: 64, outer: 110, outerWide: 180, inner: 58, // circle radii
-  area: 25, lock: 20, key: 11, clueHole: 4, trapCore: 7, // marker sizes
+  area: 25, lock: 20, key: 11, clueHole: 4, changedHole: 6, trapCore: 7, // marker sizes
   lineHeight: 16,
 };
 
@@ -98,11 +98,11 @@ function textLines(lines, x, y, anchor) {
 }
 
 function keyMarker({ node, angle, x, y }, labels) {
-  const kind = `${node.key_type === 'CLUE' ? ' clue' : ''}${node.trap ? ' trap' : ''}${node.added ? ' added' : ''}`;
+  const kind = `${node.key_type === 'CLUE' ? ' clue' : ''}${node.trap ? ' trap' : ''}${node.added ? ' added' : ''}${node.changed ? ' changed' : ''}${node.new_guard ? ' new-guard' : ''}`;
   const group = svgElement('g', { class: `plan-key${kind}`, 'data-id': node.id });
   const size = PLAN.key;
   group.append(svgElement('circle', { cx: x, cy: y, r: size }));
-  if (node.key_type === 'CLUE') group.append(svgElement('circle', { class: 'hole', cx: x, cy: y, r: PLAN.clueHole }));
+  if (node.key_type === 'CLUE') group.append(svgElement('circle', { class: 'hole', cx: x, cy: y, r: node.changed ? PLAN.changedHole : PLAN.clueHole }));
   if (node.guarded) group.prepend(svgElement('circle', { class: 'guard', cx: x, cy: y, r: size + 5 }));
   if (node.trap) group.append(svgElement('circle', { class: 'core', cx: x, cy: y, r: PLAN.trapCore }));
   // The label goes outside the circle, on the side the key faces.

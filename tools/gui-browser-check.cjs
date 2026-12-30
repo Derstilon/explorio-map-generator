@@ -643,6 +643,7 @@ async function download(page, buttonId) {
   const mislabelled = [];
   const newGuards = [];
   const lockLooks = {};
+  const keyColours = {};
   for (const id of await page.$$eval('#complexity-rows tr[data-id]', (rows) => rows.map((row) => row.dataset.id))) {
     await page.click(`#complexity-rows tr[data-id="${id}"]`);
     const variants = await page.evaluate(() => view.complexities.find((entry) => entry.id === view.complexity).graphs.length);
@@ -666,13 +667,21 @@ async function download(page, buttonId) {
       lockLooks[id] = await page.$eval('#complexity-plan .plan-lock > path:not(.guard)',
         (diamond) => `${getComputedStyle(diamond).fill} ${getComputedStyle(diamond).stroke}`);
     }
-    await page.locator('#complexity-plan').screenshot({ path: screenshotPath.replace(/\.png$/, `-complexity-${id}.png`) });
+    const keyFills = { 'one-more-key': '.plan-key:not(.added) > circle', 'guarded-key': '.plan-key > circle:not(.guard)',
+      'spent-key': '.plan-key.changed > circle' };
+    if (keyFills[id]) {
+      keyColours[id] = await page.$$eval(`#complexity-plan ${keyFills[id]}`, (circles) => circles
+        .map((circle) => getComputedStyle(circle).fill).join(' in '));
+    }
   }
   check('complexities: every graph draws all its nodes', !undrawn.length, undrawn.join('; '));
   check('complexities: keys name the locks they open, and every guard lies under its marker',
     !mislabelled.length, mislabelled.join('; '));
-  check('complexities: only the added guard of Guarded approach is orange',
-    newGuards.join() === 'guarded-approach rgb(217, 119, 6)', newGuards.join('; '));
+  check('complexities: a guard around what was there already is orange',
+    newGuards.join() === ['guarded-key', 'guarded-approach'].map((id) => `${id} rgb(217, 119, 6)`).join(), newGuards.join('; '));
+  check('complexities: a guarded key stays a key, and a spent one shows the key it was in its middle',
+    keyColours['guarded-key'] === keyColours['one-more-key'].split(' in ')[0]
+    && keyColours['spent-key'] === `rgb(245, 158, 11) in ${keyColours['guarded-key']}`, JSON.stringify(keyColours));
   check('complexities: the lock Guarded approach guards keeps the colour of an existing lock',
     lockLooks['guarded-approach'] === lockLooks['one-more-key'], JSON.stringify(lockLooks));
   await page.click('#complexity-rows tr[data-id="disarm-key"]');

@@ -43,7 +43,7 @@
   status: implemented
   play_pattern: An existing key is reached only through a new lock.
   only_for: 'keys that are not trap, anchored or guarded'
-  productions: [P1c, P2c, P3c]
+  productions: [P1c, P2c, P3c, P7a, P12a, P12b]
   archetypes: [locked-chest, gate-lock, pick-your-poison, ambush-at-the-gate, sequence-lock, tool-assist,
                gambit-puzzle, death-trap, side-lock, goal-key]
 - id: trapped-container
@@ -56,14 +56,6 @@
   archetypes: [tripwire-trap]
   notes:
   - The area inside is a dead end. Nothing else is ever built there.
-- id: goal-moved-deeper
-  name: Goal moved deeper
-  group: enclose
-  status: implemented
-  play_pattern: The goal is reached only through a new lock made for it.
-  only_for: 'the goal, in an area that is not failable'
-  productions: [P7a, P12a, P12b]
-  archetypes: [goal-key]
 - id: passage-moved-deeper
   name: Passage moved deeper
   group: enclose
@@ -179,10 +171,16 @@
   name: Borrowed key
   group: extend
   status: proposed
-  play_pattern: A new lock wants the key that holds a shortcut open; taking it closes the shortcut for good, leaving the
-    longer way.
+  play_pattern: A shortcut stands open because a key is left in it. A new lock elsewhere needs that key; taking it shuts
+    the shortcut for good and leaves only the longer way.
   only_for: 'reusable keys that hold something open'
   candidates: [borrowed-support, anchored-path, all-or-nothing]
+- id: same-key-shortcut
+  name: Same-key shortcut
+  group: extend
+  status: proposed
+  play_pattern: A new shortcut leads to a lock further in and opens with the same key as that lock.
+  only_for: 'reusable keys of a lock further in'
 - id: shared-key
   name: Shared key
   group: extend

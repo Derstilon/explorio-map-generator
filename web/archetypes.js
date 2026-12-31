@@ -270,7 +270,7 @@ function complexityRow(complexity) {
 function renderComplexity() {
   const complexity = view.complexities.find(({ id }) => id === view.complexity) || view.complexities[0];
   view.complexity = complexity.id;
-  const { name, group, status, play_pattern: pattern, productions, notes, graph } = complexity;
+  const { name, group, status, play_pattern: pattern, productions, notes, graphs } = complexity;
   document.querySelectorAll('#complexity-rows tr[data-id]').forEach((row) => {
     const selected = row.dataset.id === complexity.id;
     row.setAttribute('aria-selected', selected);
@@ -292,12 +292,19 @@ function renderComplexity() {
   }
   $('complexity-links').replaceChildren(...links);
   $('complexity-notes').replaceChildren(...notes.map((note) => element('li', note)));
-  drawCirclePlan($('complexity-plan'), graph, {
-    lockLabels: (node) => [node.label],
-    keyLabels: (node) => [node.label],
-    prefix: 'complexity',
+  // a complexity with variants has a drawing for each, one above the other
+  ['complexity', 'complexity-2'].forEach((prefix, index) => {
+    const svg = $(prefix === 'complexity' ? 'complexity-plan' : 'complexity-plan-2');
+    svg.toggleAttribute('hidden', !graphs[index]);
+    if (!graphs[index]) return svg.replaceChildren();
+    drawCirclePlan(svg, graphs[index], {
+      lockLabels: (node) => [node.label],
+      sideLockName: (id) => `side lock ${id}`,
+      keyLabels: (node) => [node.opens ? `${node.label} → ${node.opens.join(', ')}` : node.label],
+      prefix,
+    });
+    svg.setAttribute('aria-label', `Schematic of ${name}${graphs.length > 1 ? `, variant ${index + 1}` : ''}`);
   });
-  $('complexity-plan').setAttribute('aria-label', `Schematic of ${name}`);
 }
 
 function moveComplexity(event) {
@@ -320,9 +327,10 @@ function buildComplexities() {
   $('complexity-rows').addEventListener('keydown', moveComplexity);
   $('complexity-legend').replaceChildren(
     legendItem('access', COLORS.added.border, 'tinted: what the complexity adds', COLORS.added.fill),
-    legendItem('lock', COLORS.lock.border, 'lock, drawn without its keys', COLORS.lock.fill),
+    legendItem('lock', COLORS.lock.border, 'lock; with more than one, its id is inside and keys point to it (key → L2)', COLORS.lock.fill),
     legendItem('key', COLORS.key.border, 'key, in the area it lies in', COLORS.key.fill),
-    legendItem('key guarded', COLORS.guard, 'guarded: dangerous to get to, and never moved behind another lock', COLORS.key.fill),
+    legendItem('key clue', COLORS.added.fill, 'a key that became a clue', COLORS.key.fill),
+    legendItem('key guarded', COLORS.guard, 'guarded: dangerous to get to, never moved deeper; orange where the guard is added', COLORS.key.fill),
   );
   document.querySelectorAll('#tabs button').forEach((button) => button.addEventListener('click', () => {
     view.tab = button.dataset.tab;
@@ -413,7 +421,16 @@ function renderPlan(archetype) {
     return;
   }
   const { productions, then, left_out: leftOut, graph } = graphs[view.graph];
-  drawCirclePlan($('plan'), graph, { lockLabels: (node) => lockLabels(archetype, node), keyLabels });
+  // beside a side lock, each key names the lock it is for, and a side lock with a choice of keys says so
+  const sideLock = graph.nodes.find((node) => node.bypass);
+  drawCirclePlan($('plan'), graph, {
+    lockLabels: (node) => lockLabels(archetype, node),
+    keyLabels: (node) => {
+      const [first, ...rest] = keyLabels(node);
+      return [sideLock ? `${first} → ${node.lock}` : first, ...rest];
+    },
+    sideLockName: (id) => `side lock ${id}${sideLock.keys.length > 1 ? ', either key' : ''}`,
+  });
   $('plan').setAttribute('aria-label', `Circle plan of ${archetype.name}`);
   $('graph-position').textContent = `Graph ${view.graph + 1} of ${graphs.length}`;
   const failArea = graph.nodes.find((node) => node.outcome === 'fail');

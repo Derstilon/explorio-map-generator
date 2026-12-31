@@ -148,7 +148,7 @@ def complexity_list() -> list:
             'play_pattern': entry.play_pattern,
             'only_for': entry.only_for,
             'productions': list(entry.productions),
-            'graph': GRAPHS[entry.id],
+            'graphs': GRAPHS[entry.id],
             'notes': list(entry.notes),
             'applied_by': [archetype_link(archetype.id) for archetype in ARCHETYPES
                            if numbers.get(archetype.id, set()) & applying],

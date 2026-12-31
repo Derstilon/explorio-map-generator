@@ -101,7 +101,7 @@ DRAWN = {
                         [('returns', 'A1', 'A0', False)]),
     'two-lock-bypass': graph([A0, L1, A1, lock('L2'), A2], [key('K1', 'A0', added=True, guarded=True, opens=['side'])],
                              side_lock=('A0', 'A2', 'guarded')),
-    'return-shortcut': one_lock(key('K1', 'A0', opens=['L1']), key('K2', 'A1', added=True, opens=['side']),
+    'return-shortcut': one_lock(key('K1', 'A0', 'consumable key', opens=['L1']), key('K2', 'A1', added=True, opens=['side']),
                                 side_lock=('A0', 'A1')),
     # the seed picks: a way open both ways, locked in the hub, or a one-way drop, locked in the deep area
     'far-end-drop': [far_end_drop(('A0', 'A3')), far_end_drop(('A3', 'A0', 'one_way'))],
